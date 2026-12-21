@@ -16,6 +16,8 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../src/config'
 const OUT = new URL('../public/osm/', import.meta.url)
 const LIVE_SITE = process.env.LIVE_SITE_URL ?? 'https://jmcclure157.github.io/changing-station-finder/'
 const ATTEMPTS_PER_SERVER = 2
+/** Places rarely lose their tags in bulk, so a region shrinking below this share of last week's is a bad download. */
+const MIN_SHARE_OF_PREVIOUS = 0.8
 const RETRY_MS = Number(process.env.SNAPSHOT_RETRY_MS ?? 10_000)
 // For trying the script against a local test server.
 const SERVERS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : OVERPASS_URLS
@@ -85,6 +87,12 @@ async function main() {
     try {
       stations = await download(regionQuery(box))
       console.log(`  ${stations.length} places from Overpass`)
+      // A busy server can send a cut-short answer. If it's much smaller than last time, keep last time's.
+      const previous = await fromLiveSite(box)
+      if (previous && stations.length < previous.length * MIN_SHARE_OF_PREVIOUS) {
+        console.log(`  that's under ${MIN_SHARE_OF_PREVIOUS * 100}% of the ${previous.length} saved last time, so keeping last time's`)
+        stations = previous
+      }
     } catch {
       stations = await fromLiveSite(box)
       console.log(stations ? `  reused ${stations.length} places from the live site` : '  skipped: phones will ask Overpass live here')
