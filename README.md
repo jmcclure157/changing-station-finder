@@ -28,6 +28,10 @@ To run fully offline with browser storage instead (no accounts), start with `VIT
 
 Add an entry to `KNOWN_STATIONS` in `src/data/known.ts` with a stable `id`, name, address and coordinates. Set `hasTable: false` for a place that does **not** have one.
 
+## Link preview
+
+When the link is shared (iMessage, WhatsApp, Facebook, Slack), the preview uses the title, description and Open Graph tags in `index.html` and the image `public/og-image.png` (1200x630). To change the picture, replace that file with another 1200x630 PNG of the same name (keep it under ~300 KB); apps cache previews, so a new image can take a while to show up.
+
 ## Use it online
 
 Every push to `main` runs the tests and deploys to GitHub Pages: https://jmcclure157.github.io/changing-station-finder/
