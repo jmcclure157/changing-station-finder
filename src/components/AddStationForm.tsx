@@ -4,7 +4,7 @@ import { LOCATION_LABELS, PLACE_LABELS, type Amenities, type LatLng, type PlaceT
 interface Props {
   picked: LatLng | null
   onCancel: () => void
-  onSave: (s: Omit<Station, 'id' | 'createdAt'>) => Promise<void>
+  onSave: (s: Omit<Station, 'id' | 'createdAt' | 'source'>) => Promise<void>
 }
 
 export function AddStationForm({ picked, onCancel, onSave }: Props) {
@@ -14,25 +14,29 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
   const [locations, setLocations] = useState<RestroomLocation[]>([])
   const [amenities, setAmenities] = useState<Amenities>({ liners: false, wipes: false, trash: true, sink: true })
   const [notes, setNotes] = useState('')
+  const [hasTable, setHasTable] = useState(true)
 
   const toggleLocation = (l: RestroomLocation) =>
     setLocations((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
 
-  const ready = name.trim() && picked && locations.length > 0
+  const ready = name.trim() && picked && (!hasTable || locations.length > 0)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!ready || !picked) return
     await onSave({
-      name: name.trim(), address: address.trim(), placeType, locations, amenities,
+      name: name.trim(), address: address.trim(), placeType,
+      locations: hasTable ? locations : [],
+      amenities: hasTable ? amenities : undefined,
+      hasTable: hasTable ? undefined : false,
       notes: notes.trim() || undefined, lat: picked.lat, lng: picked.lng,
     })
   }
 
   return (
-    <section className="detail" aria-label="Add a changing station">
+    <section className="detail" aria-label="Add a place">
       <button className="detail__close" onClick={onCancel} aria-label="Close">✕</button>
-      <h2>Add a changing station</h2>
+      <h2>Add a place</h2>
       <p className={picked ? 'muted' : 'warn'}>
         {picked ? '📍 Location set. Tap the map again to move it.' : 'Tap the map where the place is.'}
       </p>
@@ -42,6 +46,11 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
         <select aria-label="Place type" value={placeType} onChange={(e) => setPlaceType(e.target.value as PlaceType)}>
           {Object.entries(PLACE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
+        <div className="toggle" role="radiogroup" aria-label="Does it have a changing table?">
+          <button type="button" role="radio" aria-checked={hasTable} className={hasTable ? 'on' : ''} onClick={() => setHasTable(true)}>Has a changing table</button>
+          <button type="button" role="radio" aria-checked={!hasTable} className={!hasTable ? 'on' : ''} onClick={() => setHasTable(false)}>No changing table</button>
+        </div>
+        {hasTable && (<>
         <fieldset>
           <legend>Which restroom?</legend>
           {(Object.keys(LOCATION_LABELS) as RestroomLocation[]).map((l) => (
@@ -60,6 +69,7 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
             </label>
           ))}
         </fieldset>
+        </>)}
         <textarea placeholder="Tips (e.g. ask staff for the key)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         <button className="button" type="submit" disabled={!ready}>Save station</button>
       </form>

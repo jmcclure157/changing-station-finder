@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
 import { stars } from '../lib/ratings'
-import { LOCATION_LABELS, PLACE_LABELS, type Review } from '../types'
+import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS, type Review } from '../types'
 
 interface Props {
   view: StationView
@@ -35,6 +35,22 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
 
   const sorted = [...reviews].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
+  if (station.hasTable === false) {
+    return (
+      <section className="detail" aria-label={station.name}>
+        <button className="detail__close" onClick={onClose} aria-label="Close">✕</button>
+        <h2>{station.name}</h2>
+        <p className="muted">
+          {PLACE_LABELS[station.placeType]} · {station.address}
+          {distance !== null && ` · ${formatDistance(distance)} away`}
+        </p>
+        <p className="none-banner">✗ No changing table here</p>
+        {station.notes && <p className="notes">{station.notes}</p>}
+        <p className="muted">{SOURCE_LABELS[station.source]}</p>
+      </section>
+    )
+  }
+
   return (
     <section className="detail" aria-label={station.name}>
       <button className="detail__close" onClick={onClose} aria-label="Close">✕</button>
@@ -43,6 +59,7 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
         {PLACE_LABELS[station.placeType]} · {station.address}
         {distance !== null && ` · ${formatDistance(distance)} away`}
       </p>
+      <p className="muted">{SOURCE_LABELS[station.source]}</p>
 
       <div className="summary">
         {rating.average !== null ? (
@@ -59,18 +76,26 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
       </div>
 
       <h3>Where it is</h3>
-      <div className="chips">
-        {station.locations.map((l) => <span key={l} className="chip">{LOCATION_LABELS[l]}</span>)}
-      </div>
+      {station.locations.length > 0 ? (
+        <div className="chips">
+          {station.locations.map((l) => <span key={l} className="chip">{LOCATION_LABELS[l]}</span>)}
+        </div>
+      ) : (
+        <p className="muted">Not reported yet. Mention it in your review!</p>
+      )}
 
       <h3>Stocked with</h3>
-      <div className="chips">
-        {(Object.keys(AMENITY_LABELS) as (keyof typeof AMENITY_LABELS)[]).map((k) => (
-          <span key={k} className={`chip ${station.amenities[k] ? '' : 'chip--off'}`}>
-            {station.amenities[k] ? '✓' : '✗'} {AMENITY_LABELS[k]}
-          </span>
-        ))}
-      </div>
+      {station.amenities ? (
+        <div className="chips">
+          {(Object.keys(AMENITY_LABELS) as (keyof typeof AMENITY_LABELS)[]).map((k) => (
+            <span key={k} className={`chip ${station.amenities?.[k] ? '' : 'chip--off'}`}>
+              {station.amenities?.[k] ? '✓' : '✗'} {AMENITY_LABELS[k]}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">Not reported yet.</p>
+      )}
       {station.notes && <p className="notes">{station.notes}</p>}
 
       <a className="button" href={directions} target="_blank" rel="noreferrer">Get directions</a>

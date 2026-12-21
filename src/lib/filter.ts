@@ -37,10 +37,12 @@ export function buildViews(
       distance: origin ? distanceMiles(origin, station) : null,
     }))
     .filter(({ station, rating }) => {
+      // Places with no table only show up when you search for them by name.
+      if (station.hasTable === false && !q) return false
       if (q && !`${station.name} ${station.address}`.toLowerCase().includes(q)) return false
       if (filters.placeType !== 'any' && station.placeType !== filters.placeType) return false
-      if (filters.location !== 'any' && !station.locations.includes(filters.location)) return false
-      if (filters.minRating > 0 && (rating.average ?? 0) < filters.minRating) return false
+      if (filters.location !== 'any' && station.hasTable !== false && !station.locations.includes(filters.location)) return false
+      if (filters.minRating > 0 && station.hasTable !== false && (rating.average ?? 0) < filters.minRating) return false
       return true
     })
     .sort((a, b) =>
