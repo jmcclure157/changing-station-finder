@@ -2,19 +2,111 @@ import { useState } from 'react'
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
 import { DiaperPicker, Diapers } from './Diapers'
-import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS, type Review } from '../types'
+import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, type ReportReason, type Review } from '../types'
 
 interface Props {
   view: StationView
   reviews: Review[]
   onClose: () => void
   onAddReview: (r: { cleanliness: number; friendliness: number; working: boolean; comment: string }) => Promise<void>
-  /** Set when the visitor must sign in before reviewing. */
+  onReport: (r: Report) => Promise<void>
+}
+
+export interface Report {
+  reviewId?: string
+  reason: ReportReason
+  note?: string
 }
 
 const AMENITY_LABELS = { liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash', sink: 'Sink nearby' }
+const REPORT_FAILED = 'Couldn’t send your report. Check your connection and try again.'
 
-export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
+/** "Report a problem" button that opens a short form for the whole place. */
+function ReportProblem({ onReport }: { onReport: Props['onReport'] }) {
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState<ReportReason | null>(null)
+  const [note, setNote] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault()
+    if (!reason) return
+    setSending(true)
+    setError(null)
+    try {
+      await onReport({ reason, note: note.trim() || undefined })
+      setSent(true)
+      setOpen(false)
+      setReason(null)
+      setNote('')
+    } catch {
+      setError(REPORT_FAILED)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  if (sent) return <p className="muted report__done" role="status">Thanks! We’ll take a look.</p>
+  if (!open) {
+    return (
+      <button className="link link--tap" type="button" onClick={() => setOpen(true)}>Report a problem</button>
+    )
+  }
+  return (
+    <form className="form report" onSubmit={send}>
+      <fieldset>
+        <legend>What’s wrong?</legend>
+        {(Object.keys(REPORT_LABELS) as ReportReason[]).map((r) => (
+          <label key={r} className="check">
+            <input type="radio" name="report-reason" value={r} checked={reason === r} onChange={() => setReason(r)} />
+            {REPORT_LABELS[r]}
+          </label>
+        ))}
+      </fieldset>
+      <label className="field">
+        Anything else? (optional)
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={REPORT_NOTE_MAX} />
+      </label>
+      <button className="button" type="submit" disabled={!reason || sending}>
+        {reason ? 'Send' : 'Pick a reason'}
+      </button>
+      <button className="link link--tap" type="button" onClick={() => setOpen(false)}>Cancel</button>
+      {error && <p className="warn" role="alert">{error}</p>}
+    </form>
+  )
+}
+
+/** Small "Report" link on a review, with a one-tap inline confirm. */
+function ReportReview({ reviewId, onReport }: { reviewId: string; onReport: Props['onReport'] }) {
+  const [state, setState] = useState<'idle' | 'confirm' | 'sending' | 'sent' | 'error'>('idle')
+
+  async function send() {
+    setState('sending')
+    try {
+      await onReport({ reviewId, reason: 'inappropriate' })
+      setState('sent')
+    } catch {
+      setState('error')
+    }
+  }
+
+  if (state === 'sent') return <p className="muted" role="status">Reported. Thanks! We’ll take a look.</p>
+  if (state === 'idle') {
+    return <button className="link link--tap link--small" type="button" onClick={() => setState('confirm')}>Report</button>
+  }
+  return (
+    <div className="report__confirm">
+      <span>Report this review as inappropriate?</span>
+      <button className="link link--tap" type="button" onClick={() => void send()} disabled={state === 'sending'}>Yes, report it</button>
+      <button className="link link--tap" type="button" onClick={() => setState('idle')}>Cancel</button>
+      {state === 'error' && <p className="warn" role="alert">{REPORT_FAILED}</p>}
+    </div>
+  )
+}
+
+export function StationDetail({ view, reviews, onClose, onAddReview, onReport }: Props) {
   const { station, rating, distance } = view
   const [cleanliness, setCleanliness] = useState(0)
   const [friendliness, setFriendliness] = useState(0)
@@ -57,6 +149,7 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
         <p className="none-banner">✗ No changing table here</p>
         {station.notes && <p className="notes">{station.notes}</p>}
         <p className="muted">{SOURCE_LABELS[station.source]}</p>
+        <ReportProblem onReport={onReport} />
       </section>
     )
   }
@@ -126,6 +219,7 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
       {station.notes && <p className="notes">{station.notes}</p>}
 
       <a className="button" href={directions} target="_blank" rel="noreferrer">Get directions</a>
+      <ReportProblem onReport={onReport} />
 
       <h3>Leave a review</h3>
       <form className="form" onSubmit={submit}>
@@ -158,6 +252,7 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
             {!r.working && <span className="warn"> · table broken/missing</span>}
             <span className="muted"> · {new Date(r.createdAt).toLocaleDateString()}</span>
             {r.comment && <p>{r.comment}</p>}
+            <ReportReview reviewId={r.id} onReport={onReport} />
           </li>
         ))}
       </ul>

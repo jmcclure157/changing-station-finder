@@ -13,6 +13,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 - **Station pages**: baby friendliness and cleanliness in diapers, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
 - **Diaper ratings**: each review rates the place's **baby friendliness** (high chairs, room for a stroller, welcoming staff) and the changing table's **cleanliness**, each from 1 to 5 diapers, plus "was it working?" and an optional comment.
 - **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
+- **Report a problem**: on any place, tap **Report a problem** (table gone or broken, wrong info, duplicate, inappropriate, something else) with an optional note, or tap **Report** on a single review. Reports go to the `reports` table and can't be read through the app; Josh sees them in the Supabase dashboard → Table editor → `reports`.
 
 ## Backend (Supabase)
 
