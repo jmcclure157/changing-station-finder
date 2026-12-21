@@ -9,8 +9,8 @@ export const stations: Station[] = [
   { ...base, id: 'n', name: 'Nope Cantina', lat: 32.8242, lng: -96.7908, placeType: 'restaurant', hasTable: false },
 ]
 
-const r = (id: string, stationId: string, cleanliness: number, working = true): Review => ({
-  id, stationId, cleanliness, working, comment: '', createdAt: '2026-12-01T00:00:00.000Z',
+const r = (id: string, stationId: string, cleanliness: number, working = true, friendliness?: number): Review => ({
+  id, stationId, cleanliness, friendliness, working, comment: '', createdAt: '2026-12-01T00:00:00.000Z',
 })
 
-export const reviews: Review[] = [r('r1', 'a', 5), r('r2', 'a', 4), r('r3', 'b', 3), r('r4', 'c', 2, false)]
+export const reviews: Review[] = [r('r1', 'a', 5, true, 5), r('r2', 'a', 4), r('r3', 'b', 3), r('r4', 'c', 2, false)]

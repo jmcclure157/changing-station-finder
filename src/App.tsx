@@ -115,8 +115,14 @@ export default function App({ store, loadNearby = fetchOsmStations }: Props) {
   return (
     <div className="app">
       <header className="header">
-        <h1>🚼 Changing Station Finder</h1>
-        <button className="link" onClick={locate}>📍 Near me</button>
+        <p className="wordmark" aria-label="changy, Changing Station Finder">changy<span>.</span></p>
+        <button className="pill" onClick={locate}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+          Near me
+        </button>
       </header>
       {locError && <p className="banner">{locError}</p>}
 
@@ -160,6 +166,7 @@ export default function App({ store, loadNearby = fetchOsmStations }: Props) {
           />
         ) : (
           <>
+            <h1>Where can I change this little one?</h1>
             <FilterBar filters={filters} onChange={setFilters} />
             {osmStatus === 'loading' && <p className="status">Looking up changing tables nearby…</p>}
             {osmStatus === 'error' && (

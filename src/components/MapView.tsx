@@ -7,9 +7,12 @@ import type { StationView } from '../lib/filter'
 const stationIcon = (selected: boolean, noTable: boolean) =>
   L.divIcon({
     className: '',
-    html: `<div class="pin${selected ? ' pin--selected' : ''}${noTable ? ' pin--none' : ''}">${noTable ? '✗' : '🚼'}</div>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
+    html: noTable
+      ? '<div class="pin pin--none">✕</div>'
+      : `<div class="pin${selected ? ' pin--selected' : ''}"></div>`,
+    iconSize: selected ? [44, 44] : [36, 36],
+    // The teardrop's point sits at the bottom-left corner before rotation, i.e. bottom-centre after.
+    iconAnchor: noTable ? [18, 18] : selected ? [22, 52] : [18, 43],
   })
 
 function Recenter({ center }: { center: LatLng }) {

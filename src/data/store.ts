@@ -1,3 +1,4 @@
+import { isValidRating } from '../lib/ratings'
 import type { Review, Station } from '../types'
 
 /**
@@ -65,8 +66,9 @@ export class LocalStore implements DataStore {
   }
 
   async addReview(input: Omit<Review, 'id' | 'createdAt'>): Promise<Review> {
-    if (input.cleanliness < 1 || input.cleanliness > 5) {
-      throw new Error('Cleanliness must be between 1 and 5')
+    if (!isValidRating(input.cleanliness)) throw new Error('Cleanliness must be 1–5 diapers')
+    if (input.friendliness !== undefined && !isValidRating(input.friendliness)) {
+      throw new Error('Baby friendliness must be 1–5 diapers')
     }
     const review: Review = { ...input, id: newId(), createdAt: new Date().toISOString() }
     this.write(REVIEWS_KEY, [...this.read<Review>(REVIEWS_KEY), review])

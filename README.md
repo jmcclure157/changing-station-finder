@@ -1,4 +1,4 @@
-# Changing Station Finder 🚼
+# changy · Changing Station Finder
 
 A mobile-friendly web app that helps parents find a clean baby changing station nearby, check whether a restaurant has one before booking, and read or leave cleanliness reviews.
 
@@ -7,8 +7,8 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). Drag the map and tap **Search this area** to look elsewhere.
 - **Known places list** (`src/data/known.ts`): spots we've confirmed, shown to everyone. Includes places confirmed to have **no** changing table, which only appear when you search for them by name, so you can check a restaurant before booking.
 - **Search and filters**: by name, place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
-- **Station pages**: average cleanliness, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
-- **Reviews**: 1–5 star cleanliness rating, "was it working?" and an optional comment.
+- **Station pages**: baby friendliness and cleanliness in diapers, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
+- **Diaper ratings**: each review rates the place's **baby friendliness** (high chairs, room for a stroller, welcoming staff) and the changing table's **cleanliness**, each from 1 to 5 diapers, plus "was it working?" and an optional comment.
 - **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
 
 > **Note:** your own reviews and added places are stored in your browser (`localStorage`), so they aren't shared between people or devices yet. To share a place with everyone today, add it to `src/data/known.ts`. All storage goes through the `DataStore` interface in `src/data/store.ts`, so a shared backend can be swapped in later.
