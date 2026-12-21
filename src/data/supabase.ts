@@ -62,8 +62,18 @@ export function reviewFromRow(r: ReviewRow): Review {
   }
 }
 
-const userOf = (u: { id: string; email?: string } | null | undefined): AuthUser | null =>
-  u ? { id: u.id, email: u.email ?? '' } : null
+const userOf = (u: { id: string; email?: string; is_anonymous?: boolean } | null | undefined): AuthUser | null =>
+  u ? { id: u.id, email: u.email || null, anonymous: Boolean(u.is_anonymous) } : null
+
+const profileMetadata = (profile: Profile) => ({
+  // Picked up by the database trigger that creates the profile row.
+  child_name: cleanName(profile.childName),
+  zip: cleanZip(profile.zip),
+  zip_lat: profile.zipCenter?.lat ?? null,
+  zip_lng: profile.zipCenter?.lng ?? null,
+})
+
+const backHere = () => window.location.origin + window.location.pathname
 
 /** Shared stations and reviews. Reading is open to everyone; writing needs a signed-in parent. */
 export class SupabaseStore implements DataStore {
@@ -142,27 +152,25 @@ export class SupabaseAuth implements AuthService {
     return () => data.subscription.unsubscribe()
   }
 
-  async signUp({ email, password, profile }: { email: string; password: string; profile: Profile }) {
-    const { data, error } = await this.db.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        // Picked up by the database trigger that creates the profile row.
-        data: {
-          child_name: cleanName(profile.childName),
-          zip: cleanZip(profile.zip),
-          zip_lat: profile.zipCenter?.lat ?? null,
-          zip_lng: profile.zipCenter?.lng ?? null,
-        },
-        emailRedirectTo: window.location.origin + window.location.pathname,
-      },
-    })
+  async startAnonymous(profile: Profile): Promise<AuthUser> {
+    const { data, error } = await this.db.auth.signInAnonymously({ options: { data: profileMetadata(profile) } })
     if (error) throw error
-    return { needsConfirmation: !data.session }
+    const user = userOf(data.user)
+    if (!user) throw new Error('No account was created.')
+    return user
   }
 
-  async signIn(email: string, password: string): Promise<void> {
-    const { error } = await this.db.auth.signInWithPassword({ email: email.trim(), password })
+  async addEmail(email: string): Promise<void> {
+    const { error } = await this.db.auth.updateUser({ email: email.trim() }, { emailRedirectTo: backHere() })
+    if (error) throw error
+  }
+
+  async sendSignInLink(email: string): Promise<void> {
+    const { error } = await this.db.auth.signInWithOtp({
+      email: email.trim(),
+      // Only for accounts that already have this email; new parents don't need one.
+      options: { shouldCreateUser: false, emailRedirectTo: backHere() },
+    })
     if (error) throw error
   }
 

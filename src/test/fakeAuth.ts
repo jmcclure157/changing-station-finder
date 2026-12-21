@@ -3,7 +3,7 @@ import type { AuthService, AuthUser } from '../lib/auth'
 import type { Profile } from '../lib/profile'
 
 /** In-memory AuthService for tests. */
-export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | null; confirmEmail?: boolean } = {}) {
+export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | null; failAnonymous?: boolean } = {}) {
   let user = opts.user ?? null
   let profile = opts.profile ?? null
   const listeners = new Set<(u: AuthUser | null) => void>()
@@ -15,17 +15,18 @@ export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | nul
       listeners.add(cb)
       return () => listeners.delete(cb)
     },
-    signUp: vi.fn(async ({ email, profile: p }) => {
+    startAnonymous: vi.fn(async (p: Profile) => {
+      if (opts.failAnonymous) throw new Error('Anonymous sign-ins are disabled')
       profile = p
-      if (opts.confirmEmail) return { needsConfirmation: true }
-      user = { id: 'u1', email }
+      user = { id: 'anon1', email: null, anonymous: true }
       emit()
-      return { needsConfirmation: false }
+      return user
     }),
-    signIn: vi.fn(async (email: string, password: string) => {
-      if (password !== 'correct-horse') throw new Error('Invalid login credentials')
-      user = { id: 'u1', email }
-      emit()
+    addEmail: vi.fn(async (email: string) => {
+      if (email === 'taken@example.com') throw new Error('A user with this email address has already been registered')
+    }),
+    sendSignInLink: vi.fn(async (email: string) => {
+      if (email === 'nobody@example.com') throw new Error('Signups not allowed for otp')
     }),
     signOut: vi.fn(async () => {
       user = null

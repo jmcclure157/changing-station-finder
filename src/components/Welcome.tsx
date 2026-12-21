@@ -1,52 +1,39 @@
 import { useState } from 'react'
 import type { AuthService } from '../lib/auth'
 import { EMPTY_PROFILE, type Profile, type ZipLookup } from '../lib/profile'
-import { AccountForm } from './AccountForm'
+import { EmailLinkForm } from './EmailLinkForm'
 import { ProfileForm } from './ProfileForm'
 
 interface Props {
   auth: AuthService
   lookupZip: ZipLookup
-  /** Finished with a profile kept on this device (no account, or account awaiting email confirmation). */
+  /** Finished with a profile. No email needed: the app makes an account for this device when one's needed. */
   onDone: (p: Profile) => void
-  /** Signed in: the app loads the profile from the account. */
-  onSignedIn: () => void
 }
 
-export function Welcome({ auth, lookupZip, onDone, onSignedIn }: Props) {
-  const [confirmFor, setConfirmFor] = useState<Profile | null>(null)
+export function Welcome({ auth, lookupZip, onDone }: Props) {
+  const [signingIn, setSigningIn] = useState(false)
 
   return (
     <div className="welcome">
       <div className="welcome__card">
         <p className="wordmark">changy<span>.</span></p>
-        {confirmFor ? (
+        {signingIn ? (
           <>
-            <h1>Check your email</h1>
-            <p>We sent you a link to confirm your account. Tap it, then sign in from Settings. You can start browsing now.</p>
-            <button type="button" className="button" onClick={() => onDone(confirmFor)}>Start browsing</button>
+            <h1>Welcome back</h1>
+            <p className="muted">Enter the email you saved your account with and we’ll send you a link. No password needed.</p>
+            <EmailLinkForm auth={auth} mode="signin" />
+            <button type="button" className="link welcome__skip" onClick={() => setSigningIn(false)}>Back</button>
           </>
         ) : (
           <>
             <h1>Clean changing tables, wherever you are.</h1>
-            <p className="muted">
-              {auth.enabled
-                ? 'Create a free account to leave reviews and add places. You can change your details any time in Settings.'
-                : 'Tell us a little about your crew so we can make it yours. You can change this any time in Settings.'}
-            </p>
-            {auth.enabled ? (
-              <AccountForm
-                auth={auth}
-                lookupZip={lookupZip}
-                onSignedUp={(p, needsConfirmation) => (needsConfirmation ? setConfirmFor(p) : onDone(p))}
-                onSignedIn={onSignedIn}
-              />
-            ) : (
-              <ProfileForm initial={EMPTY_PROFILE} lookupZip={lookupZip} submitLabel="Let's go" onSave={onDone} />
+            <p className="muted">Tell us a little about your crew so we can make it yours. No email or password needed. You can change this any time in Settings.</p>
+            <ProfileForm initial={EMPTY_PROFILE} lookupZip={lookupZip} submitLabel="Let's go" onSave={onDone} />
+            <button type="button" className="link welcome__skip" onClick={() => onDone(EMPTY_PROFILE)}>Skip for now</button>
+            {auth.enabled && (
+              <button type="button" className="link welcome__skip" onClick={() => setSigningIn(true)}>Used changy before? Sign in with email</button>
             )}
-            <button type="button" className="link welcome__skip" onClick={() => onDone(EMPTY_PROFILE)}>
-              {auth.enabled ? 'Just browse for now' : 'Skip for now'}
-            </button>
           </>
         )}
       </div>

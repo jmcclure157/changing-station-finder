@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { AuthService, AuthUser } from '../lib/auth'
 import type { Profile, ZipLookup } from '../lib/profile'
-import { AccountForm } from './AccountForm'
+import { EmailLinkForm } from './EmailLinkForm'
 import { ProfileForm } from './ProfileForm'
 
 interface Props {
@@ -14,42 +14,44 @@ interface Props {
 }
 
 export function Settings({ profile, user, auth, lookupZip, onSave, onClose }: Props) {
-  const [notice, setNotice] = useState<string | null>(null)
+  const [signingIn, setSigningIn] = useState(false)
+  const hasEmail = Boolean(user && !user.anonymous && user.email)
 
   return (
     <section className="detail" aria-label="Settings">
       <button className="detail__close" onClick={onClose} aria-label="Close settings">✕</button>
       <h2>Settings</h2>
 
+      <h3>Your family</h3>
+      <ProfileForm key={`${profile.childName}|${profile.zip}`} initial={profile} lookupZip={lookupZip} submitLabel="Save" onSave={(p) => { onSave(p); onClose() }} />
+
       {auth.enabled && (
         <div className="account">
           <h3>Account</h3>
-          {user ? (
+          {hasEmail ? (
             <div className="account__row">
-              <span>Signed in as <strong>{user.email}</strong></span>
+              <span>Saved with <strong>{user!.email}</strong></span>
               <button type="button" className="link" onClick={() => void auth.signOut()}>Sign out</button>
             </div>
-          ) : notice ? (
-            <p className="notes">{notice}</p>
+          ) : signingIn ? (
+            <>
+              <p className="muted">Enter the email you saved your account with. We’ll send a sign-in link.</p>
+              <EmailLinkForm auth={auth} mode="signin" />
+              <button type="button" className="link" onClick={() => setSigningIn(false)}>Back</button>
+            </>
           ) : (
-            <AccountForm
-              auth={auth}
-              lookupZip={lookupZip}
-              initialMode="signin"
-              initialProfile={profile}
-              onSignedUp={(p, needsConfirmation) => {
-                onSave(p)
-                setNotice(needsConfirmation ? 'Check your email for a link to confirm your account, then sign in here.' : 'You’re signed up!')
-              }}
-              onSignedIn={() => setNotice('You’re signed in!')}
-            />
+            <>
+              <p className="muted">
+                {user
+                  ? 'Your reviews are saved on this phone. Add your email to keep them if you switch phones. Optional, no password.'
+                  : 'No account needed to browse or review. Optional: sign in with email to bring back an account you saved.'}
+              </p>
+              {user && <EmailLinkForm auth={auth} mode="add" />}
+              <button type="button" className="link" onClick={() => setSigningIn(true)}>Already saved an account? Sign in with email</button>
+            </>
           )}
         </div>
       )}
-
-      <h3>Your family</h3>
-      <p className="muted">{user ? 'Saved to your account.' : 'Saved on this device. Sign in to keep it with your account.'}</p>
-      <ProfileForm key={`${profile.childName}|${profile.zip}`} initial={profile} lookupZip={lookupZip} submitLabel="Save" onSave={(p) => { onSave(p); onClose() }} />
     </section>
   )
 }
