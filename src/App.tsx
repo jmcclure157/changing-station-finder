@@ -9,7 +9,8 @@ import { StationDetail } from './components/StationDetail'
 import { StationList } from './components/StationList'
 import { Welcome } from './components/Welcome'
 import { KNOWN_STATIONS } from './data/known'
-import { fetchOsmStations, mergeStations } from './data/osm'
+import { mergeStations } from './data/osm'
+import { makeNearbyLoader } from './data/snapshot'
 import { searchPlaces as photonSearch, type PlaceResult } from './data/search'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
@@ -34,6 +35,7 @@ interface Props {
   searchPlaces?: PlaceSearchFn
 }
 
+const defaultNearby = makeNearbyLoader(import.meta.env.BASE_URL)
 const defaultSearch: PlaceSearchFn = (q, near, signal) => photonSearch(q, near, fetch, signal)
 
 /** Same place if it's the same OpenStreetMap entry, or within ~50 m with the same first word in its name. */
@@ -43,7 +45,7 @@ function sameAs(s: Station, p: PlaceResult): boolean {
   return distanceMiles(s, p) < 0.03 && word(s.name) === word(p.name)
 }
 
-export default function App({ store, loadNearby = fetchOsmStations, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch }: Props) {
+export default function App({ store, loadNearby = defaultNearby, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch }: Props) {
   const [user, setUserAccount] = useState<AuthUser | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedProfile] = useState(loadProfile)
