@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PlaceResult } from '../data/search'
 import { distanceMiles } from '../lib/geo'
 import type { PlaceSearchFn } from './PlaceSearch'
+import { OpenStatus } from './OpenStatus'
 import { LOCATION_LABELS, PLACE_LABELS, type Amenities, type LatLng, type PlaceType, type RestroomLocation, type Station } from '../types'
 
 /** Details to start with, e.g. from a business found by search. */
@@ -9,6 +10,8 @@ export interface StationDraft {
   name: string
   address: string
   placeType: PlaceType
+  /** The OpenStreetMap id it came from (osm-node-123), used to look up its hours. */
+  osmId?: string
 }
 
 interface Props {
@@ -20,6 +23,8 @@ interface Props {
   search?: PlaceSearchFn
   /** A suggestion was chosen: put the pin on it. */
   onPickPlace?: (at: LatLng) => void
+  /** Opening hours for an OpenStreetMap place id, or null when unknown. */
+  lookupHours?: (osmId: string) => Promise<string | null>
   onCancel: () => void
   onSave: (s: Omit<Station, 'id' | 'createdAt' | 'source'>) => Promise<void>
 }
@@ -36,7 +41,7 @@ function milesLabel(mi: number): string {
   return mi < 10 ? `${mi.toFixed(1)} mi` : `${Math.round(mi)} mi`
 }
 
-export function AddStationForm({ picked, initial, near, search, onPickPlace, onCancel, onSave }: Props) {
+export function AddStationForm({ picked, initial, near, search, onPickPlace, lookupHours, onCancel, onSave }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [address, setAddress] = useState(initial?.address ?? '')
   const [placeType, setPlaceType] = useState<PlaceType>(initial?.placeType ?? 'restaurant')
@@ -46,6 +51,22 @@ export function AddStationForm({ picked, initial, near, search, onPickPlace, onC
   const [hasTable, setHasTable] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Hours for the business chosen from OpenStreetMap: undefined = none chosen, null = unknown.
+  const [hours, setHours] = useState<{ forId: string; value: string | null } | undefined>(undefined)
+  const [hoursFor, setHoursFor] = useState<string | undefined>(initial?.osmId)
+
+  useEffect(() => {
+    if (!hoursFor || !lookupHours) return
+    let live = true
+    lookupHours(hoursFor).then(
+      (value) => live && setHours({ forId: hoursFor, value }),
+      () => live && setHours({ forId: hoursFor, value: null }),
+    )
+    return () => {
+      live = false
+    }
+  }, [hoursFor, lookupHours])
+  const foundHours = hours && hours.forId === hoursFor ? hours.value : null
   // Only suggest while the parent is typing a name, not after they chose one.
   const [typing, setTyping] = useState(false)
   const [suggestions, setSuggestions] = useState<Suggestions>(null)
@@ -84,6 +105,7 @@ export function AddStationForm({ picked, initial, near, search, onPickPlace, onC
     setAddress(r.address)
     setPlaceType(r.placeType)
     setTyping(false)
+    setHoursFor(r.id)
     onPickPlace?.({ lat: r.lat, lng: r.lng })
   }
 
@@ -104,6 +126,7 @@ export function AddStationForm({ picked, initial, near, search, onPickPlace, onC
         amenities: hasTable ? amenities : undefined,
         hasTable: hasTable ? undefined : false,
         notes: notes.trim() || undefined, lat: picked.lat, lng: picked.lng,
+        hours: foundHours ?? undefined,
       })
     } catch {
       setError('Couldn’t save this place. Check your connection and try again.')
@@ -127,6 +150,7 @@ export function AddStationForm({ picked, initial, near, search, onPickPlace, onC
           onChange={(e) => {
             setName(e.target.value)
             setTyping(true)
+            setHoursFor(undefined)
           }}
           autoComplete="off"
           required
@@ -144,6 +168,7 @@ export function AddStationForm({ picked, initial, near, search, onPickPlace, onC
             ))}
           </ul>
         )}
+        {foundHours && <OpenStatus hours={foundHours} />}
         <input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
         <select aria-label="Place type" value={placeType} onChange={(e) => setPlaceType(e.target.value as PlaceType)}>
           {Object.entries(PLACE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

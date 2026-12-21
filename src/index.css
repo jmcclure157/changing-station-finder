@@ -64,7 +64,7 @@ h3 { font-size: 1.1rem; margin: 22px 0 8px; }
 
 /* Filters */
 .filters { display: grid; gap: 10px; margin-bottom: 14px; }
-.filters__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.filters__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 input, select, textarea { font: inherit; font-size: 16px; padding: 12px 14px; border: var(--line); border-radius: 16px; background: var(--card); color: var(--ink); width: 100%; }
 select { font-weight: 800; font-size: 14px; padding: 10px; border-radius: 999px; }
 input[type='search'] { border-radius: 999px; box-shadow: var(--pop); }
@@ -176,3 +176,12 @@ legend { font-weight: 800; padding: 0 6px; }
 .suggest strong { grid-column: 1; }
 .suggest span { grid-column: 1; font-size: .85rem; color: var(--teal); }
 .suggest em { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-weight: 700; font-size: .85rem; color: var(--teal); }
+
+/* Opening hours */
+.hours { font-size: .85rem; font-weight: 700; color: #5b6b73; }
+.hours--open { color: var(--teal); }
+.hours--closed { color: #b3261e; }
+.hours-week { margin: 6px 0 0; padding: 0; list-style: none; font-size: .9rem; }
+.hours-week li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.hours-week li.today { font-weight: 800; }
+.small { font-size: .8rem; }

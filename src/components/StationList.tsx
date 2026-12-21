@@ -1,6 +1,7 @@
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
 import { Diapers } from './Diapers'
+import { OpenStatus } from './OpenStatus'
 import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS } from '../types'
 
 interface Props {
@@ -31,6 +32,7 @@ export function StationList({ views, onSelect }: Props) {
                   {station.locations.length > 0 && ` · ${station.locations.map((l) => LOCATION_LABELS[l]).join(', ')}`}
                 </div>
               )}
+              {!noTable && <OpenStatus hours={station.hours} />}
               <div className="card__bottom">
                 {noTable ? null : rating.count > 0 ? (
                   <span className="rating-line">

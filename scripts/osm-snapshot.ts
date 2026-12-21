@@ -10,6 +10,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { OVERPASS_URLS, parseOverpass } from '../src/data/osm'
 import { SNAPSHOT_REGIONS, inBox, toTiles, type Box, type SnapshotIndex } from '../src/data/snapshot'
 import type { Station } from '../src/types'
+import { KNOWN_STATIONS } from '../src/data/known'
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from '../src/config'
 
 const OUT = new URL('../public/osm/', import.meta.url)
 const LIVE_SITE = process.env.LIVE_SITE_URL ?? 'https://jmcclure157.github.io/changing-station-finder/'
@@ -25,8 +27,7 @@ function regionQuery([s, w, n, e]: Box): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function download(box: Box): Promise<Station[]> {
-  const query = regionQuery(box)
+async function download(query: string): Promise<Station[]> {
   let lastError: unknown
   for (const url of SERVERS) {
     for (let attempt = 1; attempt <= ATTEMPTS_PER_SERVER; attempt++) {
@@ -44,7 +45,7 @@ async function download(box: Box): Promise<Station[]> {
         return parseOverpass(json as Parameters<typeof parseOverpass>[0])
       } catch (err) {
         lastError = err
-        console.warn(`  ${box.join(',')} via ${url}, try ${attempt}: ${err instanceof Error ? err.message : err}`)
+        console.warn(`  ${query.slice(0, 80)}… via ${url}, try ${attempt}: ${err instanceof Error ? err.message : err}`)
         await sleep(RETRY_MS * attempt)
       }
     }
@@ -82,7 +83,7 @@ async function main() {
     console.log(`Region ${box.join(',')}`)
     let stations: Station[] | null
     try {
-      stations = await download(box)
+      stations = await download(regionQuery(box))
       console.log(`  ${stations.length} places from Overpass`)
     } catch {
       stations = await fromLiveSite(box)
@@ -101,7 +102,51 @@ async function main() {
   }
   const index: SnapshotIndex = { generatedAt: new Date().toISOString(), regions, tiles: [...tiles.keys()].sort() }
   await writeFile(new URL('index.json', OUT), JSON.stringify(index))
+  const hours = await hoursForPlaces()
+  await writeFile(new URL('hours.json', OUT), JSON.stringify(hours))
+  console.log(`Found opening hours for ${Object.keys(hours).length} built-in and parent-added places.`)
   console.log(`Saved ${byId.size} places in ${tiles.size} tiles covering ${regions.length}/${SNAPSHOT_REGIONS.length} regions.`)
+}
+
+/** First word of a name, letters and digits only, for a loose OSM name match ("Sadelle's" → "Sadelle"). */
+function nameStem(name: string): string {
+  return (name.split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{N}]/gu, '')
+}
+
+type Spot = { id: string; name: string; lat: number; lng: number }
+
+async function userPlacesWithoutHours(): Promise<Spot[]> {
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return []
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/stations?select=id,name,lat,lng&opening_hours=is.null&limit=300`, {
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}` },
+    })
+    return res.ok ? ((await res.json()) as Spot[]) : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Opening hours for our built-in places and for places parents added without hours,
+ * matched to the OpenStreetMap place with the same name within ~100 m.
+ * Saved as osm/hours.json: { "<station id>": "<opening_hours>" }.
+ */
+async function hoursForPlaces(): Promise<Record<string, string>> {
+  const spots: Spot[] = [...KNOWN_STATIONS, ...(await userPlacesWithoutHours())]
+  const out: Record<string, string> = {}
+  for (const s of spots) {
+    const stem = nameStem(s.name)
+    if (stem.length < 3) continue
+    const query = `[out:json][timeout:20];nwr(around:100,${s.lat},${s.lng})["name"~"${stem}",i]["opening_hours"];out body center 1;`
+    try {
+      const [match] = await download(query)
+      if (match?.hours) out[s.id] = match.hours
+    } catch {
+      // Unknown hours just means no "Open now" badge for this place.
+    }
+  }
+  return out
 }
 
 main().catch((err) => {

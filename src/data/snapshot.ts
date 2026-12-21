@@ -115,3 +115,12 @@ export function makeNearbyLoader(
     }
   }
 }
+
+/** Opening hours found for built-in and parent-added places, by station id (osm/hours.json). */
+export async function loadPlaceHours(baseUrl: string, fetchFn: FetchFn = (...args) => fetch(...args)): Promise<Record<string, string>> {
+  try {
+    return await getJson<Record<string, string>>(`${baseUrl}osm/hours.json`, fetchFn)
+  } catch {
+    return {}
+  }
+}

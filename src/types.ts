@@ -24,6 +24,8 @@ export interface Station {
   notes?: string
   /** false = a parent confirmed this place has NO changing table. Missing means it has one. */
   hasTable?: boolean
+  /** Opening hours in OpenStreetMap form, e.g. "Mo-Fr 08:00-20:00; Sa 09:00-18:00". Missing = unknown. */
+  hours?: string
   /** known = built-in list, osm = OpenStreetMap, user = added in this browser */
   source: StationSource
   createdAt: string

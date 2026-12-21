@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
 import { DiaperPicker, Diapers } from './Diapers'
+import { WeekHours } from './OpenStatus'
+import { parseHours } from '../lib/hours'
 import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, type ReportReason, type Review } from '../types'
 
 interface Props {
@@ -194,6 +196,13 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onReport }:
           <span className="muted">No reviews yet. Be the first!</span>
         )}
       </div>
+
+      {parseHours(station.hours) && (
+        <>
+          <h3>Hours</h3>
+          <WeekHours hours={station.hours} />
+        </>
+      )}
 
       <h3>Where it is</h3>
       {station.locations.length > 0 ? (
