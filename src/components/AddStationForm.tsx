@@ -15,6 +15,8 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
   const [amenities, setAmenities] = useState<Amenities>({ liners: false, wipes: false, trash: true, sink: true })
   const [notes, setNotes] = useState('')
   const [hasTable, setHasTable] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const toggleLocation = (l: RestroomLocation) =>
     setLocations((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
@@ -24,13 +26,21 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!ready || !picked) return
-    await onSave({
-      name: name.trim(), address: address.trim(), placeType,
-      locations: hasTable ? locations : [],
-      amenities: hasTable ? amenities : undefined,
-      hasTable: hasTable ? undefined : false,
-      notes: notes.trim() || undefined, lat: picked.lat, lng: picked.lng,
-    })
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave({
+        name: name.trim(), address: address.trim(), placeType,
+        locations: hasTable ? locations : [],
+        amenities: hasTable ? amenities : undefined,
+        hasTable: hasTable ? undefined : false,
+        notes: notes.trim() || undefined, lat: picked.lat, lng: picked.lng,
+      })
+    } catch {
+      setError('Couldn’t save this place. Check your connection and try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -71,7 +81,8 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
         </fieldset>
         </>)}
         <textarea placeholder="Tips (e.g. ask staff for the key)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-        <button className="button" type="submit" disabled={!ready}>Save station</button>
+        <button className="button" type="submit" disabled={!ready || saving}>{saving ? 'Saving…' : 'Save station'}</button>
+        {error && <p className="warn" role="alert">{error}</p>}
       </form>
     </section>
   )

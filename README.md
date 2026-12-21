@@ -4,7 +4,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 
 ## What it does
 
-- **Welcome screen + Settings**: on first visit we ask for your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). Change them any time with the gear icon. Saved on that device only until accounts are added.
+- **Accounts**: sign up with email and password plus your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). Anyone can browse; adding places and reviews needs an account. Change details or sign out with the gear icon.
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). Drag the map and tap **Search this area** to look elsewhere.
 - **Known places list** (`src/data/known.ts`): spots we've confirmed, shown to everyone. Includes places confirmed to have **no** changing table, which only appear when you search for them by name, so you can check a restaurant before booking.
 - **Search and filters**: by name, place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
@@ -12,7 +12,13 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 - **Diaper ratings**: each review rates the place's **baby friendliness** (high chairs, room for a stroller, welcoming staff) and the changing table's **cleanliness**, each from 1 to 5 diapers, plus "was it working?" and an optional comment.
 - **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
 
-> **Note:** your own reviews and added places are stored in your browser (`localStorage`), so they aren't shared between people or devices yet. To share a place with everyone today, add it to `src/data/known.ts`. All storage goes through the `DataStore` interface in `src/data/store.ts`, so a shared backend can be swapped in later.
+## Backend (Supabase)
+
+Accounts, profiles, parent-added places and reviews live in a Supabase project (see `src/config.ts`). The schema and row-level security rules are in `supabase/migrations/`: everyone can read places and reviews, only signed-in parents can add them, and people can only edit their own. The publishable key in `src/config.ts` is meant to be public.
+
+To run fully offline with browser storage instead (no accounts), start with `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run dev`.
+
+**Supabase dashboard settings** (Authentication → URL Configuration): Site URL `https://jmcclure157.github.io/changing-station-finder/`, plus `http://localhost:5173/**` under Redirect URLs for local development, so email confirmation links come back to the app.
 
 ### Adding a known place
 
