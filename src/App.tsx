@@ -305,6 +305,12 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             key={draft?.name ?? 'new'}
             picked={picked}
             initial={draft}
+            near={here ?? mapCenter}
+            search={searchPlaces}
+            onPickPlace={(at) => {
+              setPicked(at)
+              setCenter(at)
+            }}
             onCancel={() => setAdding(false)}
             onSave={async (input) => {
               await ensureAccount()
