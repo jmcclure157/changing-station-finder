@@ -33,6 +33,14 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: npm run osm:snapshot
         timeout-minutes: 45
+      # US zip code centres (Census, public domain) so the zip box doesn't depend on an outside geocoder.
+      - if: github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          curl -fsSL --retry 3 -o /tmp/zcta.zip https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_zcta_national.zip
+          unzip -o -q /tmp/zcta.zip -d /tmp/zcta
+          npm run zips -- /tmp/zcta/*.txt
       - run: npm run build
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3

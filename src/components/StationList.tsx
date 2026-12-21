@@ -11,7 +11,7 @@ interface Props {
 
 export function StationList({ views, onSelect }: Props) {
   if (views.length === 0) {
-    return <p className="empty">No changing stations found here yet. Know one? Add it with the + button.</p>
+    return <p className="empty">No changing tables listed near here yet. Know one? Tap + to add it so other parents can find it too.</p>
   }
   return (
     <ul className="list">
