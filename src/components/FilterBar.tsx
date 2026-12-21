@@ -35,6 +35,10 @@ export function FilterBar({ filters, onChange }: Props) {
           <option value={3}>3+ diapers clean</option>
           <option value={4}>4+ diapers clean</option>
         </select>
+        <select aria-label="Open now" value={filters.openNow ? 'open' : 'any'} onChange={(e) => set('openNow', e.target.value === 'open')}>
+          <option value="any">Any time</option>
+          <option value="open">Open now</option>
+        </select>
       </div>
     </div>
   )

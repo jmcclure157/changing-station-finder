@@ -20,6 +20,7 @@ interface StationRow {
   amenities: Amenities | null
   notes: string | null
   has_table: boolean
+  opening_hours?: string | null
   created_at: string
 }
 
@@ -45,6 +46,7 @@ export function stationFromRow(r: StationRow): Station {
     amenities: r.amenities ?? undefined,
     notes: r.notes ?? undefined,
     hasTable: r.has_table ? undefined : false,
+    hours: r.opening_hours ?? undefined,
     source: 'user',
     createdAt: r.created_at,
   }
@@ -102,6 +104,7 @@ export class SupabaseStore implements DataStore {
         amenities: input.amenities ?? null,
         notes: input.notes ?? null,
         has_table: input.hasTable !== false,
+        opening_hours: input.hours ?? null,
       })
       .select()
       .single()

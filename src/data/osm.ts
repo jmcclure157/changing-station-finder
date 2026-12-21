@@ -103,6 +103,7 @@ export function parseOverpass(json: { elements?: OverpassElement[] }): Station[]
       placeType: placeTypeFor(tags),
       locations,
       notes: notes || undefined,
+      hours: tags.opening_hours || undefined,
       source: 'osm',
       createdAt: '',
     })
@@ -190,6 +191,24 @@ function firstAnswer(urls: string[], query: string, fetchFn: typeof fetch, hedge
   })
 }
 
+const OSM_TYPE_KEYWORD: Record<string, string> = { node: 'node', way: 'way', relation: 'rel' }
+
+/**
+ * Opening hours for one OpenStreetMap place, by its id ("osm-node-123"), or null
+ * if OSM doesn't list them or every server is busy.
+ */
+export async function fetchOsmHours(id: string, fetchFn: typeof fetch = fetch, urls: string[] = OVERPASS_URLS, hedgeMs = HEDGE_DELAY_MS): Promise<string | null> {
+  const m = /^osm-(node|way|relation)-(\d+)$/.exec(id)
+  if (!m) return null
+  const query = `[out:json][timeout:10];${OSM_TYPE_KEYWORD[m[1]]}(${m[2]});out body center;`
+  try {
+    const [place] = await firstAnswer(urls, query, fetchFn, hedgeMs)
+    return place?.hours ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function fetchOsmStations(
   center: LatLng,
   radiusMeters = DEFAULT_RADIUS_METERS,
@@ -223,7 +242,12 @@ export async function fetchOsmStations(
 
 /** Combine sources, dropping OSM entries that sit on top of a known or user-added station (~50 m). */
 export function mergeStations(known: Station[], user: Station[], osm: Station[]): Station[] {
-  const primary = [...known, ...user]
+  // A known or added place takes OpenStreetMap's hours when OSM has the same spot and we don't.
+  const primary = [...known, ...user].map((p) => {
+    if (p.hours) return p
+    const twin = osm.find((s) => s.hours && distanceMiles(p, s) < 0.03)
+    return twin ? { ...p, hours: twin.hours } : p
+  })
   const nearDuplicate = (s: Station) => primary.some((p) => distanceMiles(p, s) < 0.03)
   const seen = new Set<string>()
   return [...primary, ...osm.filter((s) => !nearDuplicate(s))].filter((s) => {

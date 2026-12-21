@@ -1,5 +1,6 @@
 import type { LatLng, PlaceType, RestroomLocation, Review, Station } from '../types'
 import { distanceMiles } from './geo'
+import { isOpenAt } from './hours'
 import { summarize, type RatingSummary } from './ratings'
 
 export interface Filters {
@@ -7,9 +8,11 @@ export interface Filters {
   placeType: PlaceType | 'any'
   location: RestroomLocation | 'any'
   minRating: number
+  /** Only places whose hours say they're open right now. */
+  openNow: boolean
 }
 
-export const DEFAULT_FILTERS: Filters = { query: '', placeType: 'any', location: 'any', minRating: 0 }
+export const DEFAULT_FILTERS: Filters = { query: '', placeType: 'any', location: 'any', minRating: 0, openNow: false }
 
 export interface StationView {
   station: Station
@@ -23,6 +26,7 @@ export function buildViews(
   reviews: Review[],
   filters: Filters,
   origin: LatLng | null,
+  now: Date = new Date(),
 ): StationView[] {
   const byStation = new Map<string, Review[]>()
   for (const r of reviews) {
@@ -42,6 +46,7 @@ export function buildViews(
       if (q && !`${station.name} ${station.address}`.toLowerCase().includes(q)) return false
       if (filters.placeType !== 'any' && station.placeType !== filters.placeType) return false
       if (filters.location !== 'any' && station.hasTable !== false && !station.locations.includes(filters.location)) return false
+      if (filters.openNow && isOpenAt(station.hours, now) !== true) return false
       if (filters.minRating > 0 && station.hasTable !== false && (rating.average ?? 0) < filters.minRating) return false
       return true
     })

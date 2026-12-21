@@ -9,8 +9,8 @@ import { StationDetail } from './components/StationDetail'
 import { StationList } from './components/StationList'
 import { Welcome } from './components/Welcome'
 import { KNOWN_STATIONS } from './data/known'
-import { mergeStations } from './data/osm'
-import { makeNearbyLoader } from './data/snapshot'
+import { fetchOsmHours, mergeStations } from './data/osm'
+import { loadPlaceHours, makeNearbyLoader } from './data/snapshot'
 import { searchPlaces as photonSearch, type PlaceResult } from './data/search'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
@@ -33,9 +33,15 @@ interface Props {
   lookupZip?: ZipLookup
   auth?: AuthService
   searchPlaces?: PlaceSearchFn
+  /** Opening hours for an OpenStreetMap place id. */
+  lookupHours?: (osmId: string) => Promise<string | null>
+  /** Saved opening hours for built-in and parent-added places, by station id. */
+  loadHoursFile?: () => Promise<Record<string, string>>
 }
 
 const defaultNearby = makeNearbyLoader(import.meta.env.BASE_URL)
+const defaultHoursFile = () => loadPlaceHours(import.meta.env.BASE_URL)
+const defaultHours = (osmId: string) => fetchOsmHours(osmId)
 const defaultSearch: PlaceSearchFn = (q, near, signal) => photonSearch(q, near, fetch, signal)
 
 /** Same place if it's the same OpenStreetMap entry, or within ~50 m with the same first word in its name. */
@@ -45,7 +51,7 @@ function sameAs(s: Station, p: PlaceResult): boolean {
   return distanceMiles(s, p) < 0.03 && word(s.name) === word(p.name)
 }
 
-export default function App({ store, loadNearby = defaultNearby, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch }: Props) {
+export default function App({ store, loadNearby = defaultNearby, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch, lookupHours = defaultHours, loadHoursFile = defaultHoursFile }: Props) {
   const [user, setUserAccount] = useState<AuthUser | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedProfile] = useState(loadProfile)
@@ -174,10 +180,20 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
   }
 
 
-  const stations = useMemo(
-    () => mergeStations(KNOWN_STATIONS, userStations, osmStations),
-    [userStations, osmStations],
-  )
+  // Opening hours the weekly OpenStreetMap copy found for built-in and parent-added places.
+  const [placeHours, setPlaceHours] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let live = true
+    void loadHoursFile().then((h) => live && setPlaceHours(h))
+    return () => {
+      live = false
+    }
+  }, [loadHoursFile])
+
+  const stations = useMemo(() => {
+    const withHours = (list: Station[]) => list.map((s) => (s.hours || !placeHours[s.id] ? s : { ...s, hours: placeHours[s.id] }))
+    return mergeStations(withHours(KNOWN_STATIONS), withHours(userStations), osmStations)
+  }, [userStations, osmStations, placeHours])
   // Without the user's location, sort by what's near the map's centre but don't show distances.
   const views = useMemo(() => {
     const sorted = buildViews(stations, reviews, filters, here ?? mapCenter)
@@ -220,7 +236,7 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
   }
 
   function addFound(p: PlaceResult) {
-    setDraft({ name: p.name, address: p.address, placeType: p.placeType })
+    setDraft({ name: p.name, address: p.address, placeType: p.placeType, osmId: p.id })
     setPicked({ lat: p.lat, lng: p.lng })
     setFound(null)
     setAdding(true)
@@ -309,6 +325,7 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
             initial={draft}
             near={here ?? mapCenter}
             search={searchPlaces}
+            lookupHours={lookupHours}
             onPickPlace={(at) => {
               setPicked(at)
               setCenter(at)
