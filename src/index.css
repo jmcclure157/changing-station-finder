@@ -25,21 +25,21 @@ h3 { font-size: 1.1rem; margin: 22px 0 8px; }
 :focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 
 /* Layout */
-.app { display: grid; grid-template-rows: auto auto 38vh 1fr; min-height: 100dvh; }
+.app { display: flex; flex-direction: column; min-height: 100dvh; }
 .header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; }
 .wordmark { font-size: 1.75rem; font-weight: 700; color: var(--teal); line-height: 1; margin: 0; }
 .wordmark span { color: var(--coral); }
 .banner { margin: 0 16px 10px; padding: 10px 14px; border: var(--line); border-radius: 16px; background: #fff1d6; font-size: 0.9rem; font-weight: 700; }
-.mapwrap { position: relative; margin: 0 16px; border: var(--line); border-radius: 28px; overflow: hidden; background: var(--teal-soft); }
+.mapwrap { position: relative; flex: none; height: 38vh; margin: 0 16px; border: var(--line); border-radius: 28px; overflow: hidden; background: var(--teal-soft); }
 .mapwrap .map { position: absolute; inset: 0; }
 .map { height: 100%; width: 100%; z-index: 0; background: var(--teal-soft); }
-.panel { padding: 16px 16px 110px; overflow-y: auto; }
+.panel { flex: 1; padding: 16px 16px 110px; overflow-y: auto; }
 
 @media (min-width: 900px) {
-  .app { grid-template-columns: 440px 1fr; grid-template-rows: auto auto 1fr; height: 100dvh; }
+  .app { display: grid; grid-template-columns: 440px 1fr; grid-template-rows: auto auto 1fr; height: 100dvh; }
   .header, .banner { grid-column: 1 / -1; }
   .panel { grid-row: 3; grid-column: 1; padding-top: 4px; }
-  .mapwrap { grid-row: 3; grid-column: 2; margin: 0 16px 16px 0; }
+  .mapwrap { grid-row: 3; grid-column: 2; height: auto; margin: 0 16px 16px 0; }
 }
 
 /* Text helpers */
