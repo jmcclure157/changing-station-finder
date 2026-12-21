@@ -1,16 +1,24 @@
 import { useState } from 'react'
 import { LOCATION_LABELS, PLACE_LABELS, type Amenities, type LatLng, type PlaceType, type RestroomLocation, type Station } from '../types'
 
+/** Details to start with, e.g. from a business found by search. */
+export interface StationDraft {
+  name: string
+  address: string
+  placeType: PlaceType
+}
+
 interface Props {
   picked: LatLng | null
+  initial?: StationDraft
   onCancel: () => void
   onSave: (s: Omit<Station, 'id' | 'createdAt' | 'source'>) => Promise<void>
 }
 
-export function AddStationForm({ picked, onCancel, onSave }: Props) {
-  const [name, setName] = useState('')
-  const [address, setAddress] = useState('')
-  const [placeType, setPlaceType] = useState<PlaceType>('restaurant')
+export function AddStationForm({ picked, initial, onCancel, onSave }: Props) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [address, setAddress] = useState(initial?.address ?? '')
+  const [placeType, setPlaceType] = useState<PlaceType>(initial?.placeType ?? 'restaurant')
   const [locations, setLocations] = useState<RestroomLocation[]>([])
   const [amenities, setAmenities] = useState<Amenities>({ liners: false, wipes: false, trash: true, sink: true })
   const [notes, setNotes] = useState('')

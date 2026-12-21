@@ -6,6 +6,8 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 
 - **Accounts**: sign up with email and password plus your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). Anyone can browse; adding places and reviews needs an account. Change details or sign out with the gear icon.
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). If the main server is busy it tries backup servers, and it remembers the last results for each area so the map still fills in when every server is down. Drag the map and tap **Search this area** to look elsewhere.
+- **Business search**: type a restaurant or store name in the search box. Places already in the app are filtered in the list; below it, **More places** shows matching businesses from [Photon](https://photon.komoot.io) (free OpenStreetMap search, no key). Tap one to add what you know about it, already filled in.
+- **Map**: smooth vector map from [OpenFreeMap](https://openfreemap.org) (free, no key), drawn with MapLibre and recolored to match the app in `src/lib/mapStyle.ts`. Browsers without WebGL fall back to plain OpenStreetMap tiles.
 - **Known places list** (`src/data/known.ts`): spots we've confirmed, shown to everyone. Includes places confirmed to have **no** changing table, which only appear when you search for them by name, so you can check a restaurant before booking.
 - **Search and filters**: by name, place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
 - **Station pages**: baby friendliness and cleanliness in diapers, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
@@ -49,7 +51,7 @@ npm run lint       # oxlint
 
 ## Stack
 
-React 19 + TypeScript + Vite, Leaflet with OpenStreetMap tiles (no API key needed), Vitest + Testing Library.
+React 19 + TypeScript + Vite, Leaflet + MapLibre with OpenFreeMap vector tiles (no API key needed), Vitest + Testing Library.
 
 ## Ideas for next steps
 

@@ -19,7 +19,7 @@ describe('App', () => {
   })
 
   const renderApp = (loadNearby = vi.fn().mockResolvedValue([osmPlace])) => {
-    render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} lookupZip={lookupZip} />)
+    render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} lookupZip={lookupZip} searchPlaces={vi.fn().mockResolvedValue([])} />)
     return loadNearby
   }
 
