@@ -6,6 +6,18 @@ import type { LatLng, PlaceType, RestroomLocation, Station } from '../types'
  * free public Overpass API. Tags: https://wiki.openstreetmap.org/wiki/Key:changing_table
  */
 export const OVERPASS_URL = 'https://overpass-api.de/api/interpreter'
+
+/**
+ * The main Overpass server is often overloaded and turns requests away, so we
+ * fall back to other free public servers that serve the same data.
+ */
+export const OVERPASS_URLS = [
+  OVERPASS_URL,
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+]
+const REQUEST_TIMEOUT_MS = 20000
+const CACHE_PREFIX = 'changy.osm.'
 export const DEFAULT_RADIUS_METERS = 8000
 
 export function buildQuery(center: LatLng, radiusMeters = DEFAULT_RADIUS_METERS): string {
@@ -95,18 +107,70 @@ export function parseOverpass(json: { elements?: OverpassElement[] }): Station[]
   return out
 }
 
+type Cache = Pick<Storage, 'getItem' | 'setItem'>
+
+function defaultCache(): Cache | undefined {
+  try {
+    return globalThis.localStorage
+  } catch {
+    return undefined
+  }
+}
+
+/** Results are remembered per ~1 km square so the map still fills in when every server is busy. */
+export function cacheKey(center: LatLng, radiusMeters: number): string {
+  return `${CACHE_PREFIX}${center.lat.toFixed(2)},${center.lng.toFixed(2)},${Math.round(radiusMeters)}`
+}
+
+async function fetchFrom(url: string, query: string, fetchFn: typeof fetch): Promise<Station[]> {
+  const controller = typeof AbortController === 'undefined' ? undefined : new AbortController()
+  const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : undefined
+  try {
+    const res = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(query)}`,
+      signal: controller?.signal,
+    })
+    if (!res.ok) throw new Error(`OpenStreetMap lookup failed (${res.status})`)
+    return parseOverpass(await res.json())
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 export async function fetchOsmStations(
   center: LatLng,
   radiusMeters = DEFAULT_RADIUS_METERS,
   fetchFn: typeof fetch = fetch,
+  urls: string[] = OVERPASS_URLS,
+  cache: Cache | undefined = defaultCache(),
 ): Promise<Station[]> {
-  const res = await fetchFn(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: `data=${encodeURIComponent(buildQuery(center, radiusMeters))}`,
-  })
-  if (!res.ok) throw new Error(`OpenStreetMap lookup failed (${res.status})`)
-  return parseOverpass(await res.json())
+  const query = buildQuery(center, radiusMeters)
+  const key = cacheKey(center, radiusMeters)
+  let lastError: unknown = new Error('OpenStreetMap lookup failed')
+  for (const url of urls) {
+    try {
+      const stations = await fetchFrom(url, query, fetchFn)
+      try {
+        cache?.setItem(key, JSON.stringify(stations))
+      } catch {
+        // Storage full or blocked: results still show, they just aren't remembered.
+      }
+      return stations
+    } catch (err) {
+      lastError = err
+    }
+  }
+  const saved = cache?.getItem(key)
+  if (saved) {
+    try {
+      return JSON.parse(saved) as Station[]
+    } catch {
+      // Fall through to the error below.
+    }
+  }
+  throw lastError
 }
 
 /** Combine sources, dropping OSM entries that sit on top of a known or user-added station (~50 m). */

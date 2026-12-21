@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Station } from '../types'
 import { KNOWN_STATIONS } from './known'
-import { buildQuery, fetchOsmStations, mergeStations, parseOverpass } from './osm'
+import { buildQuery, cacheKey, fetchOsmStations, mergeStations, parseOverpass } from './osm'
+
+const memoryCache = () => {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+}
 
 const sample = {
   elements: [
@@ -36,10 +41,30 @@ describe('OpenStreetMap loader', () => {
 
   it('posts the query and throws on HTTP errors', async () => {
     const ok = vi.fn().mockResolvedValue({ ok: true, json: async () => sample })
-    await expect(fetchOsmStations({ lat: 1, lng: 2 }, 1000, ok as never)).resolves.toHaveLength(3)
+    await expect(fetchOsmStations({ lat: 1, lng: 2 }, 1000, ok as never, ['a'], memoryCache())).resolves.toHaveLength(3)
     expect(ok.mock.calls[0][1].body).toMatch(/^data=/)
     const bad = vi.fn().mockResolvedValue({ ok: false, status: 429 })
-    await expect(fetchOsmStations({ lat: 1, lng: 2 }, 1000, bad as never)).rejects.toThrow('429')
+    await expect(fetchOsmStations({ lat: 1, lng: 2 }, 1000, bad as never, ['a'], memoryCache())).rejects.toThrow('429')
+  })
+
+  it('falls back to the next server when one is busy', async () => {
+    const fetchFn = vi.fn((url: string) =>
+      Promise.resolve(url === 'busy' ? { ok: false, status: 504 } : { ok: true, json: async () => sample }),
+    )
+    const out = await fetchOsmStations({ lat: 1, lng: 2 }, 1000, fetchFn as never, ['busy', 'backup'], memoryCache())
+    expect(out).toHaveLength(3)
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['busy', 'backup'])
+  })
+
+  it('uses the last results for the area when every server fails', async () => {
+    const cache = memoryCache()
+    const ok = vi.fn().mockResolvedValue({ ok: true, json: async () => sample })
+    await fetchOsmStations({ lat: 32.8241, lng: -96.79 }, 1000, ok as never, ['a'], cache)
+    expect(cache.getItem(cacheKey({ lat: 32.82, lng: -96.79 }, 1000))).toBeTruthy()
+    const down = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const out = await fetchOsmStations({ lat: 32.8239, lng: -96.7901 }, 1000, down as never, ['a', 'b'], cache)
+    expect(out.map((s) => s.name)).toContain('Big Store')
+    expect(down).toHaveBeenCalledTimes(2)
   })
 
   it('drops OSM duplicates of known places', () => {
