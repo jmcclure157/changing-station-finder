@@ -132,7 +132,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
     if (!welcoming) locate()
   }, [locate, welcoming])
 
-  // Follow sign-in state; when signed in, the account's profile wins over this device's copy.
+  // Follow sign-in state; when signed in, the account's zip wins over this device's copy (the name never leaves the phone).
   useEffect(() => {
     let cancelled = false
     const apply = async (u: AuthUser | null) => {
@@ -140,8 +140,10 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
       setUserAccount(u)
       if (!u) return
       try {
-        const p = await auth.loadProfile(u)
-        if (cancelled || !p) return
+        const account = await auth.loadProfile(u)
+        if (cancelled || !account) return
+        // The account only has the zip; the child's name stays on this phone.
+        const p: Profile = { ...account, childName: loadProfile()?.childName ?? '' }
         saveProfile(p)
         setProfile(p)
         setWelcoming(false)
@@ -323,6 +325,10 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
               await ensureAccount()
               await store.addReview({ ...r, stationId: selected.station.id })
               await reload()
+            }}
+            onReport={async (r) => {
+              await ensureAccount()
+              await store.addReport({ ...r, stationId: selected.station.id })
             }}
           />
         ) : (

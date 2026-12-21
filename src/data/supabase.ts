@@ -1,9 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AuthService, AuthUser } from '../lib/auth'
-import { cleanName, cleanZip, type Profile } from '../lib/profile'
+import { cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
-import type { Amenities, PlaceType, RestroomLocation, Review, Station } from '../types'
-import { cleanFeedback, type DataStore, type FeedbackInput } from './store'
+import type { Amenities, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
+import { checkReport, cleanFeedback, type DataStore, type FeedbackInput } from './store'
 
 export function makeClient(url: string, key: string): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
@@ -65,9 +65,10 @@ export function reviewFromRow(r: ReviewRow): Review {
 const userOf = (u: { id: string; email?: string; is_anonymous?: boolean } | null | undefined): AuthUser | null =>
   u ? { id: u.id, email: u.email || null, anonymous: Boolean(u.is_anonymous) } : null
 
+// The child's name stays on the phone: it is never sent to the database.
 const profileMetadata = (profile: Profile) => ({
   // Picked up by the database trigger that creates the profile row.
-  child_name: cleanName(profile.childName),
+  child_name: null,
   zip: cleanZip(profile.zip),
   zip_lat: profile.zipCenter?.lat ?? null,
   zip_lng: profile.zipCenter?.lng ?? null,
@@ -141,13 +142,28 @@ export class SupabaseStore implements DataStore {
     const { error } = await this.db.from('feedback').insert({ message, contact, page })
     if (error) throw error
   }
+
+  async addReport(input: ReportInput): Promise<void> {
+    const note = checkReport(input)
+    // Insert only: parents can't read reports back, so no .select(). user_id is filled in by the database.
+    const { error } = await this.db.from('reports').insert({
+      station_id: input.stationId,
+      review_id: input.reviewId ?? null,
+      reason: input.reason,
+      note: note ?? null,
+    })
+    if (error) throw error
+  }
 }
 
 export class SupabaseAuth implements AuthService {
   readonly enabled = true
   private db: SupabaseClient
-  constructor(db: SupabaseClient) {
+  /** Fresh bot-check token per sign-in call; undefined when spam protection is off. */
+  private getCaptchaToken?: () => Promise<string | undefined>
+  constructor(db: SupabaseClient, getCaptchaToken?: () => Promise<string | undefined>) {
     this.db = db
+    this.getCaptchaToken = getCaptchaToken
   }
 
   async currentUser(): Promise<AuthUser | null> {
@@ -161,7 +177,10 @@ export class SupabaseAuth implements AuthService {
   }
 
   async startAnonymous(profile: Profile): Promise<AuthUser> {
-    const { data, error } = await this.db.auth.signInAnonymously({ options: { data: profileMetadata(profile) } })
+    const captchaToken = await this.getCaptchaToken?.()
+    const { data, error } = await this.db.auth.signInAnonymously({
+      options: { data: profileMetadata(profile), ...(captchaToken ? { captchaToken } : {}) },
+    })
     if (error) throw error
     const user = userOf(data.user)
     if (!user) throw new Error('No account was created.')
@@ -174,10 +193,11 @@ export class SupabaseAuth implements AuthService {
   }
 
   async sendSignInLink(email: string): Promise<void> {
+    const captchaToken = await this.getCaptchaToken?.()
     const { error } = await this.db.auth.signInWithOtp({
       email: email.trim(),
       // Only for accounts that already have this email; new parents don't need one.
-      options: { shouldCreateUser: false, emailRedirectTo: backHere() },
+      options: { shouldCreateUser: false, emailRedirectTo: backHere(), ...(captchaToken ? { captchaToken } : {}) },
     })
     if (error) throw error
   }
@@ -190,13 +210,14 @@ export class SupabaseAuth implements AuthService {
   async loadProfile(user: AuthUser): Promise<Profile | null> {
     const { data, error } = await this.db
       .from('profiles')
-      .select('child_name, zip, zip_lat, zip_lng')
+      .select('zip, zip_lat, zip_lng')
       .eq('id', user.id)
       .maybeSingle()
     if (error) throw error
     if (!data) return null
     return {
-      childName: data.child_name ?? '',
+      // The name lives only on the phone; the account has the zip.
+      childName: '',
       zip: data.zip ?? '',
       zipCenter: data.zip_lat != null && data.zip_lng != null ? { lat: data.zip_lat, lng: data.zip_lng } : undefined,
     }
@@ -205,7 +226,8 @@ export class SupabaseAuth implements AuthService {
   async saveProfile(user: AuthUser, profile: Profile): Promise<void> {
     const { error } = await this.db.from('profiles').upsert({
       id: user.id,
-      child_name: cleanName(profile.childName),
+      // Never the child's name (the column is NOT NULL, so blank it; this also clears any saved before).
+      child_name: '',
       zip: cleanZip(profile.zip),
       zip_lat: profile.zipCenter?.lat ?? null,
       zip_lng: profile.zipCenter?.lng ?? null,

@@ -63,6 +63,8 @@ export function Settings({ profile, user, auth, lookupZip, onSave, onSendFeedbac
         <h3>Send feedback</h3>
         <FeedbackForm onSend={onSendFeedback} />
       </div>
+
+      <p className="settings__privacy"><a className="link" href="./privacy.html">Privacy</a></p>
     </section>
   )
 }

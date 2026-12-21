@@ -57,6 +57,8 @@ h3 { font-size: 1.1rem; margin: 22px 0 8px; }
 .form .button { margin-top: 4px; }
 .button:disabled { background: #e9e2d4; color: var(--muted); box-shadow: none; cursor: not-allowed; }
 .link { border: none; background: none; padding: 0; color: var(--teal); font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.link--tap { min-height: 44px; min-width: 44px; padding: 0 4px; }
+.link--small { font-size: 0.85rem; }
 .research { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 500; background: #fff; color: var(--ink); box-shadow: var(--pop); }
 .fab { position: fixed; right: 20px; bottom: 20px; width: 64px; height: 64px; border-radius: 50%; border: var(--line); background: var(--sun); color: var(--ink); font-size: 2.2rem; font-weight: 800; line-height: 1; box-shadow: var(--pop); cursor: pointer; z-index: 1000; }
 
@@ -103,6 +105,11 @@ input[type='search'] { border-radius: 999px; box-shadow: var(--pop); }
 .none-banner { padding: 14px; border: var(--line); border-radius: 18px; background: #ffe1da; color: var(--warn); font-weight: 800; font-size: 1.1rem; }
 .reviews li { background: var(--card); border: var(--line); border-radius: 18px; padding: 12px; }
 .reviews p { margin: 6px 0 0; }
+.report { margin-top: 14px; }
+.report .check { min-height: 44px; }
+.report__done { margin-top: 14px; }
+.report__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 0.9rem; font-weight: 700; }
+.report__confirm .warn { flex-basis: 100%; margin: 0; }
 .review__scores { display: inline-flex; gap: 12px; flex-wrap: wrap; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 
 /* Forms */
@@ -141,6 +148,8 @@ legend { font-weight: 800; padding: 0 6px; }
 .welcome__card { width: 100%; max-width: 440px; background: var(--bg); border: var(--line); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink); padding: 24px 20px; }
 .welcome__card h1 { margin-top: 14px; }
 .welcome__skip { display: block; margin: 14px auto 0; }
+.welcome__privacy { display: block; width: fit-content; margin: 18px auto 0; font-size: 0.9rem; }
+.settings__privacy { margin: 24px 0 0; font-size: 0.9rem; }
 .field input { font-weight: 600; }
 .banner--error { background: #ffe1da; color: var(--warn); }
 .account { margin-bottom: 8px; }

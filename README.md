@@ -5,6 +5,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 ## What it does
 
 - **Accounts, no email needed**: first visit asks only for your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). The first time you add a place or review, an account is made quietly for your phone (Supabase anonymous sign-in). In Settings you can optionally add an email (no password, just a link) to keep the account across phones, and sign back in later with an emailed link.
+- **Privacy**: your kid's name stays on your phone only; it is never sent to the database (accounts keep just the zip). A plain-language privacy page lives at `public/privacy.html` (linked from the welcome screen and Settings).
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). If the main server is busy it tries backup servers, and it remembers the last results for each area so the map still fills in when every server is down. Drag the map and tap **Search this area** to look elsewhere.
 - **Business search**: type a restaurant or store name in the search box. Places already in the app are filtered in the list; below it, **More places** shows matching businesses from [Photon](https://photon.komoot.io) (free OpenStreetMap search, no key). Tap one to add what you know about it, already filled in.
 - **Map**: smooth vector map from [OpenFreeMap](https://openfreemap.org) (free, no key), drawn with MapLibre and recolored to match the app in `src/lib/mapStyle.ts`. Browsers without WebGL fall back to plain OpenStreetMap tiles.
@@ -15,6 +16,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 - **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
 - **Install it like an app**: changy. can live on your home screen and opens even with no signal (see below).
 - **Send feedback**: Settings → **Send feedback**. No account needed; an email or phone number is optional.
+- **Report a problem**: on any place, tap **Report a problem** (table gone or broken, wrong info, duplicate, inappropriate, something else) with an optional note, or tap **Report** on a single review. Reports go to the `reports` table and can't be read through the app; Josh sees them in the Supabase dashboard → Table editor → `reports`.
 
 ## Put it on your phone's home screen
 
@@ -39,9 +41,23 @@ To run fully offline with browser storage instead (no accounts), start with `VIT
 - Authentication → Sign In / Providers: turn on **Allow anonymous sign-ins** and **Allow manual linking** (lets a parent add an email to their phone's account later).
 - Authentication → URL Configuration: Site URL `https://jmcclure157.github.io/changing-station-finder/`, plus `http://localhost:5173/**` under Redirect URLs for local development, so emailed links come back to the app.
 
+### Spam protection (optional, off until you set it up)
+
+Since parents never give an email, a bot could make lots of throwaway accounts. The app can run an invisible [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) check before it makes an account or sends a sign-in link; real parents normally see nothing. It is **off** while the site key in `src/config.ts` is empty. To turn it on, **in this order**:
+
+1. Make a free Cloudflare account → **Turnstile** → **Add widget**. Hostnames: `jmcclure157.github.io` (and `localhost` for local testing). Widget mode: **Invisible**. You get a **site key** and a **secret key**.
+2. Put the **site key** in `TURNSTILE_SITE_KEY` in `src/config.ts` (or set `VITE_TURNSTILE_SITE_KEY` at build time) and deploy. The site key is public, so it is fine in the repo.
+3. Only **after** that deploy is live: Supabase → Authentication → **Attack Protection** → enable **CAPTCHA protection**, provider **Turnstile**, and paste the **secret key** there. Never put the secret key in the repo.
+
+Order matters: if Supabase starts requiring a CAPTCHA before the app sends one, new accounts and sign-in links stop working.
+
 ### Adding a known place
 
 Add an entry to `KNOWN_STATIONS` in `src/data/known.ts` with a stable `id`, name, address and coordinates. Set `hasTable: false` for a place that does **not** have one.
+
+## Link preview
+
+When the link is shared (iMessage, WhatsApp, Facebook, Slack), the preview uses the title, description and Open Graph tags in `index.html` and the image `public/og-image.png` (1200x630). To change the picture, replace that file with another 1200x630 PNG of the same name (keep it under ~300 KB); apps cache previews, so a new image can take a while to show up.
 
 ## Use it online
 
