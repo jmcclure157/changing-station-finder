@@ -9,13 +9,49 @@ const osmPlace: Station = {
   placeType: 'mall', locations: ['family'], source: 'osm', createdAt: '',
 }
 
+const lookupZip = vi.fn().mockResolvedValue({ lat: 32.83, lng: -96.8 })
+
 describe('App', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    // Most tests start past the welcome screen.
+    localStorage.setItem('csf.profile.v1', JSON.stringify({ childName: '', zip: '' }))
+  })
 
   const renderApp = (loadNearby = vi.fn().mockResolvedValue([osmPlace])) => {
-    render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} />)
+    render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} lookupZip={lookupZip} />)
     return loadNearby
   }
+
+  it('asks for the zip code and child name on first visit', async () => {
+    localStorage.clear()
+    renderApp()
+    fireEvent.change(screen.getByPlaceholderText('e.g. Rocky'), { target: { value: 'Rocky' } })
+    fireEvent.change(screen.getByLabelText(/Home zip code/), { target: { value: '75205' } })
+    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
+    expect(await screen.findByRole('heading', { name: 'Where can I change Rocky?' })).toBeInTheDocument()
+    expect(lookupZip).toHaveBeenCalledWith('75205')
+    expect(JSON.parse(localStorage.getItem('csf.profile.v1')!)).toMatchObject({ childName: 'Rocky', zip: '75205' })
+  })
+
+  it('rejects a bad zip code', async () => {
+    localStorage.clear()
+    renderApp()
+    fireEvent.change(screen.getByLabelText(/Home zip code/), { target: { value: '123' } })
+    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('5-digit')
+  })
+
+  it('lets you skip the welcome screen and change the name later in Settings', async () => {
+    localStorage.clear()
+    renderApp()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+    expect(await screen.findByRole('heading', { name: 'Where can I change this little one?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.change(screen.getByPlaceholderText('e.g. Rocky'), { target: { value: 'Rocky' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('heading', { name: 'Where can I change Rocky?' })).toBeInTheDocument()
+  })
 
   it('shows known places plus OpenStreetMap results', async () => {
     const load = renderApp()
