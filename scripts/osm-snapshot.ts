@@ -7,7 +7,7 @@
  * reused for that region, so a bad day at Overpass never empties the map.
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
-import { OVERPASS_URLS, parseOverpass } from '../src/data/osm'
+import { OVERPASS_URLS, likelyBrandsFilter, parseOverpass } from '../src/data/osm'
 import { SNAPSHOT_REGIONS, inBox, toTiles, type Box, type SnapshotIndex } from '../src/data/snapshot'
 import type { Station } from '../src/types'
 import { KNOWN_STATIONS } from '../src/data/known'
@@ -24,7 +24,7 @@ const SERVERS = process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : OVERPASS
 
 function regionQuery([s, w, n, e]: Box): string {
   const bbox = `(${s},${w},${n},${e})`
-  return `[out:json][timeout:300];(nwr["changing_table"~"^(yes|limited)$"]${bbox};nwr["diaper"="yes"]${bbox};);out center tags;`
+  return `[out:json][timeout:300];(nwr["changing_table"~"^(yes|limited)$"]${bbox};nwr["diaper"="yes"]${bbox};${likelyBrandsFilter(bbox)});out center tags;`
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))

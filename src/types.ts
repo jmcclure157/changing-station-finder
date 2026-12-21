@@ -26,6 +26,8 @@ export interface Station {
   hasTable?: boolean
   /** Opening hours in OpenStreetMap form, e.g. "Mo-Fr 08:00-20:00; Sa 09:00-18:00". Missing = unknown. */
   hours?: string
+  /** A chain store that usually has a changing table, not yet confirmed for this location. */
+  likely?: boolean
   /** known = built-in list, osm = OpenStreetMap, user = added in this browser */
   source: StationSource
   createdAt: string
@@ -72,6 +74,9 @@ export const SOURCE_LABELS: Record<StationSource, string> = {
   osm: 'From OpenStreetMap',
   user: 'Added by a parent',
 }
+
+export const LIKELY_LABEL = 'Likely has one'
+export const LIKELY_NOTE = 'This chain usually has a changing table, but no parent has confirmed this location yet. Leave a review if you check.'
 
 /** Why a parent is reporting a place or review. */
 export type ReportReason = 'table_gone' | 'wrong_info' | 'duplicate' | 'inappropriate' | 'other'

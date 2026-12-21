@@ -23,9 +23,26 @@ const REQUEST_TIMEOUT_MS = 20000
 const CACHE_PREFIX = 'changy.osm.'
 export const DEFAULT_RADIUS_METERS = 8000
 
+/**
+ * Chains whose US stores nearly always have a changing table. Shown as "Likely has one"
+ * until a parent confirms. Names as OpenStreetMap's brand tag spells them.
+ */
+export const LIKELY_BRANDS = [
+  'Target', 'Walmart', "Sam's Club", 'Costco', 'Chick-fil-A', 'Whole Foods Market', 'IKEA', "Buc-ee's",
+  'Cracker Barrel', "Chuck E. Cheese", 'Nordstrom', 'Barnes & Noble', 'H-E-B', 'Wegmans', 'Meijer',
+  'Publix', 'Kroger', 'Panera Bread',
+]
+
+/** Overpass filter for those chains' stores (not their gas stations), unless tagged as having no table. */
+export function likelyBrandsFilter(area: string): string {
+  // No regex escaping: none of the names has characters that need it (a '.' matching any letter is harmless).
+  const names = LIKELY_BRANDS.join('|')
+  return `nwr["brand"~"^(${names})$"]["amenity"!="fuel"]["changing_table"!="no"]${area};`
+}
+
 export function buildQuery(center: LatLng, radiusMeters = DEFAULT_RADIUS_METERS): string {
   const around = `(around:${Math.round(radiusMeters)},${center.lat.toFixed(5)},${center.lng.toFixed(5)})`
-  return `[out:json][timeout:25];(nwr["changing_table"~"^(yes|limited)$"]${around};nwr["diaper"="yes"]${around};);out center tags 300;`
+  return `[out:json][timeout:25];(nwr["changing_table"~"^(yes|limited)$"]${around};nwr["diaper"="yes"]${around};${likelyBrandsFilter(around)});out center tags 300;`
 }
 
 interface OverpassElement {
@@ -77,6 +94,9 @@ export function parseOverpass(json: { elements?: OverpassElement[] }): Station[]
     const lng = el.lon ?? el.center?.lon
     const tags = el.tags ?? {}
     if (lat === undefined || lng === undefined) continue
+    // Standalone public restrooms (park or roadside toilet blocks) aren't what parents want here.
+    if (tags.amenity === 'toilets' && tags.indoor !== 'yes' && tags.location !== 'indoor') continue
+    const tagged = /^(yes|limited)$/.test(tags.changing_table ?? '') || tags.diaper === 'yes'
 
     const locations = [
       ...new Set(
@@ -104,6 +124,7 @@ export function parseOverpass(json: { elements?: OverpassElement[] }): Station[]
       locations,
       notes: notes || undefined,
       hours: tags.opening_hours || undefined,
+      likely: tagged ? undefined : true,
       source: 'osm',
       createdAt: '',
     })

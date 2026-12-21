@@ -14,7 +14,7 @@ const sample = {
       type: 'node', id: 1, lat: 32.8, lon: -96.8,
       tags: { name: 'Big Store', shop: 'department_store', changing_table: 'yes', 'changing_table:location': 'female_toilet;male_toilet', 'addr:housenumber': '10', 'addr:street': 'Main St', 'addr:city': 'Dallas' },
     },
-    { type: 'way', id: 2, center: { lat: 32.81, lon: -96.81 }, tags: { amenity: 'toilets', changing_table: 'limited', 'changing_table:location': 'wheelchair_toilet' } },
+    { type: 'way', id: 2, center: { lat: 32.81, lon: -96.81 }, tags: { amenity: 'toilets', indoor: 'yes', changing_table: 'limited', 'changing_table:location': 'wheelchair_toilet' } },
     { type: 'node', id: 3, lat: 32.82, lon: -96.82, tags: { name: 'Taco Spot', amenity: 'fast_food', diaper: 'yes' } },
     { type: 'relation', id: 4, tags: { name: 'No coords' } },
   ],
@@ -85,5 +85,27 @@ describe('OpenStreetMap loader', () => {
     const merged = mergeStations(KNOWN_STATIONS, [], [dupe, far])
     expect(merged.map((s) => s.id)).toContain('osm-node-10')
     expect(merged.map((s) => s.id)).not.toContain('osm-node-9')
+  })
+})
+
+describe('chains and restrooms', () => {
+  it('marks chain stores as likely and leaves out standalone restrooms', () => {
+    const out = parseOverpass({
+      elements: [
+        { type: 'node', id: 1, lat: 1, lon: 1, tags: { name: 'Target', brand: 'Target', shop: 'department_store' } },
+        { type: 'node', id: 2, lat: 1, lon: 1, tags: { name: 'Café', amenity: 'cafe', changing_table: 'yes' } },
+        { type: 'node', id: 3, lat: 1, lon: 1, tags: { amenity: 'toilets', changing_table: 'yes' } },
+        { type: 'node', id: 4, lat: 1, lon: 1, tags: { amenity: 'toilets', changing_table: 'yes', indoor: 'yes' } },
+      ],
+    })
+    expect(out.map((s) => [s.id, s.likely ?? false])).toEqual([
+      ['osm-node-1', true],
+      ['osm-node-2', false],
+      ['osm-node-4', false],
+    ])
+  })
+
+  it('asks Overpass for the chains too', () => {
+    expect(buildQuery({ lat: 1, lng: 2 })).toContain('"brand"~"^(Target|Walmart|')
   })
 })

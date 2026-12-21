@@ -2,7 +2,7 @@ import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
 import { Diapers } from './Diapers'
 import { OpenStatus } from './OpenStatus'
-import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS } from '../types'
+import { LIKELY_LABEL, LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS } from '../types'
 
 interface Props {
   views: StationView[]
@@ -51,7 +51,11 @@ export function StationList({ views, onSelect }: Props) {
                 ) : (
                   <span className="muted">No reviews yet</span>
                 )}
-                <span className={`tag tag--${station.source}`}>{SOURCE_LABELS[station.source]}</span>
+                {station.likely && rating.count === 0 ? (
+                  <span className="tag tag--likely">{LIKELY_LABEL}</span>
+                ) : (
+                  <span className={`tag tag--${station.source}`}>{SOURCE_LABELS[station.source]}</span>
+                )}
               </div>
             </button>
           </li>
