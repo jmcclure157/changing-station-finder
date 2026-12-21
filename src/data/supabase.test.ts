@@ -92,3 +92,27 @@ describe('SupabaseStore reports', () => {
     await expect(new SupabaseStore(mockDb({ message: 'denied' }).db).addReport({ stationId: 's1', reason: 'other' })).rejects.toMatchObject({ message: 'denied' })
   })
 })
+
+describe('SupabaseStore.sendFeedback', () => {
+  const fakeDb = (error: unknown = null) => {
+    const insert = vi.fn().mockResolvedValue({ error })
+    const from = vi.fn().mockReturnValue({ insert })
+    return { db: { from } as unknown as SupabaseClient, from, insert }
+  }
+
+  it('inserts the trimmed message, contact and page, without user_id or a read-back', async () => {
+    const { db, from, insert } = fakeDb()
+    await new SupabaseStore(db).sendFeedback({ message: ' Great app ', contact: ' 555-1234 ' })
+    expect(from).toHaveBeenCalledWith('feedback')
+    expect(insert).toHaveBeenCalledWith({ message: 'Great app', contact: '555-1234', page: window.location.pathname })
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('user_id')
+  })
+
+  it('sends a null contact when none is given, and rejects empty or failed sends', async () => {
+    const { db, insert } = fakeDb()
+    await new SupabaseStore(db).sendFeedback({ message: 'Hi' })
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ contact: null }))
+    await expect(new SupabaseStore(db).sendFeedback({ message: '   ' })).rejects.toThrow()
+    await expect(new SupabaseStore(fakeDb({ message: 'nope' }).db).sendFeedback({ message: 'Hi' })).rejects.toMatchObject({ message: 'nope' })
+  })
+})

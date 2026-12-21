@@ -163,3 +163,7 @@ legend { font-weight: 800; padding: 0 6px; }
 .search__results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 14px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .search__results button:hover, .search__results button:focus-visible { background: var(--bg); }
 .search__results span { font-size: .85rem; color: var(--teal); }
+
+/* Settings: install and feedback */
+.install, .feedback { margin-top: 18px; }
+.feedback textarea { resize: vertical; }

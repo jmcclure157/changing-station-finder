@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import type { AuthService, AuthUser } from '../lib/auth'
 import type { Profile, ZipLookup } from '../lib/profile'
+import type { FeedbackInput } from '../data/store'
 import { EmailLinkForm } from './EmailLinkForm'
+import { FeedbackForm } from './FeedbackForm'
+import { InstallApp } from './InstallApp'
 import { ProfileForm } from './ProfileForm'
 
 interface Props {
@@ -10,10 +13,11 @@ interface Props {
   auth: AuthService
   lookupZip: ZipLookup
   onSave: (p: Profile) => void
+  onSendFeedback: (input: FeedbackInput) => Promise<void>
   onClose: () => void
 }
 
-export function Settings({ profile, user, auth, lookupZip, onSave, onClose }: Props) {
+export function Settings({ profile, user, auth, lookupZip, onSave, onSendFeedback, onClose }: Props) {
   const [signingIn, setSigningIn] = useState(false)
   const hasEmail = Boolean(user && !user.anonymous && user.email)
 
@@ -52,6 +56,13 @@ export function Settings({ profile, user, auth, lookupZip, onSave, onClose }: Pr
           )}
         </div>
       )}
+
+      <InstallApp />
+
+      <div className="feedback">
+        <h3>Send feedback</h3>
+        <FeedbackForm onSend={onSendFeedback} />
+      </div>
 
       <p className="settings__privacy"><a className="link" href="./privacy.html">Privacy</a></p>
     </section>

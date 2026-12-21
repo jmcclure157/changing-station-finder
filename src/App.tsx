@@ -297,6 +297,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             auth={auth}
             lookupZip={lookupZip}
             onSave={updateProfile}
+            onSendFeedback={(input) => store.sendFeedback(input)}
             onClose={() => setSettingsOpen(false)}
           />
         ) : adding ? (
