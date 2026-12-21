@@ -85,3 +85,18 @@ fieldset { border: 1px solid var(--border); border-radius: 10px; display: grid; 
 .toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .toggle button { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font: inherit; cursor: pointer; }
 .toggle button.on { border-color: var(--accent); background: #e8f0fe; font-weight: 600; }
+
+.diapers { display: inline-flex; gap: 2px; vertical-align: middle; }
+.diaper path { fill: #fff; stroke: #1f2933; }
+.diaper--on path { fill: #f5b700; }
+.rating-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.score { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.score__label { font-size: 0.8rem; color: var(--muted); }
+.score__num { font-weight: 700; }
+.picker { display: grid; gap: 4px; }
+.picker__label { font-weight: 600; }
+.picker__row { display: flex; gap: 4px; }
+.picker__row button { border: none; background: none; padding: 4px; cursor: pointer; min-width: 44px; min-height: 44px; }
+.hint { margin: -6px 0 4px; color: var(--muted); font-size: 0.85rem; }
+.review__scores { display: inline-flex; gap: 10px; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); }

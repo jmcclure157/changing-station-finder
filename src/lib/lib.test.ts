@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { reviews, stations } from '../test/fixtures'
 import { buildViews, DEFAULT_FILTERS } from './filter'
 import { distanceMiles, formatDistance } from './geo'
-import { stars, summarize } from './ratings'
+import { isValidRating, summarize } from './ratings'
 
 describe('geo', () => {
   it('measures a known distance (Dallas to Fort Worth ≈ 31 mi)', () => {
@@ -17,12 +17,15 @@ describe('geo', () => {
 })
 
 describe('ratings', () => {
-  it('summarizes reviews', () => {
-    expect(summarize(reviews.filter((x) => x.stationId === 'a'))).toEqual({ average: 4.5, count: 2, workingRate: 1 })
-    expect(summarize([])).toEqual({ average: null, count: 0, workingRate: null })
+  it('summarizes cleanliness and baby friendliness', () => {
+    expect(summarize(reviews.filter((x) => x.stationId === 'a'))).toEqual({
+      average: 4.5, count: 2, friendliness: 5, friendlinessCount: 1, workingRate: 1,
+    })
+    expect(summarize([])).toEqual({ average: null, count: 0, friendliness: null, friendlinessCount: 0, workingRate: null })
   })
-  it('renders stars', () => {
-    expect(stars(4)).toBe('★★★★☆')
+  it('validates 1–5 diaper ratings', () => {
+    expect([1, 5].every(isValidRating)).toBe(true)
+    expect([0, 6, 2.5, '3', undefined].some(isValidRating)).toBe(false)
   })
 })
 

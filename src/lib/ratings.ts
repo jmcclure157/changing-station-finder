@@ -1,24 +1,29 @@
 import type { Review } from '../types'
 
 export interface RatingSummary {
+  /** Average cleanliness of the changing table, 1–5 diapers. */
   average: number | null
   count: number
+  /** Average baby friendliness of the place, 1–5 diapers. */
+  friendliness: number | null
+  friendlinessCount: number
   /** Share of reviews that said the table was there and working (0–1). */
   workingRate: number | null
 }
 
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null)
+
 export function summarize(reviews: Review[]): RatingSummary {
-  if (reviews.length === 0) return { average: null, count: 0, workingRate: null }
-  const total = reviews.reduce((sum, r) => sum + r.cleanliness, 0)
-  const working = reviews.filter((r) => r.working).length
+  const friendly = reviews.map((r) => r.friendliness).filter((v): v is number => typeof v === 'number')
   return {
-    average: Math.round((total / reviews.length) * 10) / 10,
+    average: avg(reviews.map((r) => r.cleanliness)),
     count: reviews.length,
-    workingRate: working / reviews.length,
+    friendliness: avg(friendly),
+    friendlinessCount: friendly.length,
+    workingRate: reviews.length ? reviews.filter((r) => r.working).length / reviews.length : null,
   }
 }
 
-export function stars(value: number): string {
-  const full = Math.round(value)
-  return '★'.repeat(full) + '☆'.repeat(5 - full)
+export function isValidRating(n: unknown): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5
 }

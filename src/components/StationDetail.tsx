@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
-import { stars } from '../lib/ratings'
+import { DiaperPicker, Diapers } from './Diapers'
 import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS, type Review } from '../types'
 
 interface Props {
   view: StationView
   reviews: Review[]
   onClose: () => void
-  onAddReview: (r: { cleanliness: number; working: boolean; comment: string }) => Promise<void>
+  onAddReview: (r: { cleanliness: number; friendliness: number; working: boolean; comment: string }) => Promise<void>
 }
 
 const AMENITY_LABELS = { liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash', sink: 'Sink nearby' }
@@ -16,6 +16,7 @@ const AMENITY_LABELS = { liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash'
 export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
   const { station, rating, distance } = view
   const [cleanliness, setCleanliness] = useState(0)
+  const [friendliness, setFriendliness] = useState(0)
   const [working, setWorking] = useState(true)
   const [comment, setComment] = useState('')
   const [saving, setSaving] = useState(false)
@@ -24,11 +25,12 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (cleanliness === 0) return
+    if (cleanliness === 0 || friendliness === 0) return
     setSaving(true)
-    await onAddReview({ cleanliness, working, comment: comment.trim() })
+    await onAddReview({ cleanliness, friendliness, working, comment: comment.trim() })
     setSaving(false)
     setCleanliness(0)
+    setFriendliness(0)
     setComment('')
     setWorking(true)
   }
@@ -64,8 +66,25 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
       <div className="summary">
         {rating.average !== null ? (
           <>
-            <span className="stars stars--big">{stars(rating.average)}</span>
-            <span>{rating.average} cleanliness from {rating.count} review{rating.count === 1 ? '' : 's'}</span>
+            <div className="scores">
+              <div className="score">
+                <span className="score__label">Baby friendliness</span>
+                {rating.friendliness !== null ? (
+                  <>
+                    <Diapers value={rating.friendliness} size={24} label={`Baby friendliness ${rating.friendliness} out of 5 diapers`} />
+                    <span className="score__num">{rating.friendliness}</span>
+                  </>
+                ) : (
+                  <span className="muted">Not rated yet</span>
+                )}
+              </div>
+              <div className="score">
+                <span className="score__label">Cleanliness</span>
+                <Diapers value={rating.average} size={24} label={`Cleanliness ${rating.average} out of 5 diapers`} />
+                <span className="score__num">{rating.average}</span>
+              </div>
+            </div>
+            <span className="muted">From {rating.count} review{rating.count === 1 ? '' : 's'}</span>
             {rating.workingRate !== null && rating.workingRate < 1 && (
               <span className="warn">⚠ {Math.round((1 - rating.workingRate) * 100)}% of visits found it broken or missing</span>
             )}
@@ -102,26 +121,17 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
 
       <h3>Leave a review</h3>
       <form className="form" onSubmit={submit}>
-        <div className="rate" role="radiogroup" aria-label="Cleanliness">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              type="button"
-              key={n}
-              role="radio"
-              aria-checked={cleanliness === n}
-              aria-label={`${n} star${n === 1 ? '' : 's'}`}
-              className={n <= cleanliness ? 'on' : ''}
-              onClick={() => setCleanliness(n)}
-            >★</button>
-          ))}
-        </div>
+        <DiaperPicker label="Baby friendliness" value={friendliness} onChange={setFriendliness} />
+        <p className="hint">High chairs, room for a stroller, welcoming staff.</p>
+        <DiaperPicker label="Cleanliness" value={cleanliness} onChange={setCleanliness} />
+        <p className="hint">How clean was the changing table?</p>
         <label className="check">
           <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} />
           The table was there and working
         </label>
         <textarea placeholder="How was it? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
-        <button className="button" type="submit" disabled={cleanliness === 0 || saving}>
-          {cleanliness === 0 ? 'Tap a star rating' : 'Post review'}
+        <button className="button" type="submit" disabled={cleanliness === 0 || friendliness === 0 || saving}>
+          {cleanliness === 0 || friendliness === 0 ? 'Tap both diaper ratings' : 'Post review'}
         </button>
       </form>
 
@@ -130,7 +140,12 @@ export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
       <ul className="reviews">
         {sorted.map((r) => (
           <li key={r.id}>
-            <span className="stars">{stars(r.cleanliness)}</span>
+            <span className="review__scores">
+              {r.friendliness !== undefined && (
+                <span><Diapers value={r.friendliness} size={16} label={`Baby friendliness ${r.friendliness} out of 5`} /> friendly</span>
+              )}
+              <span><Diapers value={r.cleanliness} size={16} label={`Cleanliness ${r.cleanliness} out of 5`} /> clean</span>
+            </span>
             {!r.working && <span className="warn"> · table broken/missing</span>}
             <span className="muted"> · {new Date(r.createdAt).toLocaleDateString()}</span>
             {r.comment && <p>{r.comment}</p>}

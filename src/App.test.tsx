@@ -33,14 +33,18 @@ describe('App', () => {
     expect(await screen.findByText(/No changing table here/)).toBeInTheDocument()
   })
 
-  it('opens a station and posts a review', async () => {
+  it('opens a station and posts a two-part diaper review', async () => {
     renderApp()
     fireEvent.click(await screen.findByText('Taverna'))
-    fireEvent.click(screen.getByRole('radio', { name: '5 stars' }))
+    expect(screen.getByRole('button', { name: 'Tap both diaper ratings' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Baby friendliness: 4 diapers' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Cleanliness: 5 diapers' }))
     fireEvent.change(screen.getByPlaceholderText(/How was it/), { target: { value: 'Very clean today' } })
     fireEvent.click(screen.getByRole('button', { name: 'Post review' }))
     await waitFor(() => expect(screen.getByText('Very clean today')).toBeInTheDocument())
-    expect(screen.getByText(/5 cleanliness from 1 review/)).toBeInTheDocument()
+    expect(screen.getByText('From 1 review')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Baby friendliness 4 out of 5 diapers' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Cleanliness 5 out of 5 diapers' })).toBeInTheDocument()
   })
 
   it('still works when OpenStreetMap is unreachable', async () => {

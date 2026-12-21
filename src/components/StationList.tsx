@@ -1,6 +1,6 @@
 import type { StationView } from '../lib/filter'
 import { formatDistance } from '../lib/geo'
-import { stars } from '../lib/ratings'
+import { Diapers } from './Diapers'
 import { LOCATION_LABELS, PLACE_LABELS, SOURCE_LABELS } from '../types'
 
 interface Props {
@@ -32,9 +32,19 @@ export function StationList({ views, onSelect }: Props) {
                 </div>
               )}
               <div className="card__bottom">
-                {noTable ? null : rating.average !== null ? (
-                  <span className="stars" aria-label={`${rating.average} out of 5`}>
-                    {stars(rating.average)} <span className="muted">{rating.average} ({rating.count})</span>
+                {noTable ? null : rating.count > 0 ? (
+                  <span className="rating-line">
+                    {rating.friendliness !== null ? (
+                      <>
+                        <Diapers value={rating.friendliness} label={`Baby friendliness ${rating.friendliness} out of 5 diapers`} />
+                        <span className="muted">{rating.friendliness} baby-friendly · {rating.average} clean ({rating.count})</span>
+                      </>
+                    ) : (
+                      <>
+                        <Diapers value={rating.average ?? 0} label={`Cleanliness ${rating.average} out of 5 diapers`} />
+                        <span className="muted">{rating.average} clean ({rating.count})</span>
+                      </>
+                    )}
                   </span>
                 ) : (
                   <span className="muted">No reviews yet</span>

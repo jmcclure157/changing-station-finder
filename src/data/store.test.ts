@@ -28,5 +28,7 @@ describe('LocalStore', () => {
     expect(s.source).toBe('user')
     expect((await store.listStations()).some((x) => x.id === s.id)).toBe(true)
     await expect(store.addReview({ stationId: s.id, cleanliness: 6, working: true, comment: '' })).rejects.toThrow()
+    await expect(store.addReview({ stationId: s.id, cleanliness: 4, friendliness: 0, working: true, comment: '' })).rejects.toThrow()
+    await expect(store.addReview({ stationId: s.id, cleanliness: 4, friendliness: 5, working: true, comment: '' })).resolves.toMatchObject({ friendliness: 5 })
   })
 })

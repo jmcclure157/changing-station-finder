@@ -36,6 +36,8 @@ export interface Review {
   stationId: string
   /** 1 (gross) to 5 (spotless) */
   cleanliness: number
+  /** Baby friendliness of the place overall, 1–5 diapers (high chairs, space, staff). Older reviews may not have it. */
+  friendliness?: number
   /** Was the table actually there and working? */
   working: boolean
   comment: string
