@@ -12,7 +12,11 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 
 > **Note:** this first version stores everything in your browser (`localStorage`), so reviews aren't shared between people or devices yet. The five places it starts with are made-up samples labelled "(sample)". All storage goes through the `DataStore` interface in `src/data/store.ts`, so a shared backend (e.g. Supabase) can be swapped in without UI changes.
 
-## Run it
+## Use it online
+
+Every push to `main` runs the tests and deploys to GitHub Pages: https://jmcclure157.github.io/changing-station-finder/
+
+## Run it locally
 
 Requires Node 20+.
 
