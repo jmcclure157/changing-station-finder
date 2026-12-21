@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "osm:snapshot": "tsx scripts/osm-snapshot.ts"
+    "osm:snapshot": "tsx scripts/osm-snapshot.ts",
+    "zips": "tsx scripts/zip-centers.ts"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",

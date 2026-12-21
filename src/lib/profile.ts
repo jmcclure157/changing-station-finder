@@ -56,10 +56,33 @@ export function saveProfile(profile: Profile, storage: Storage | undefined = glo
 export type ZipLookup = (zip: string) => Promise<LatLng | null>
 
 /** Free OpenStreetMap geocoder. Returns null if the zip isn't found. */
-export const lookupZip: ZipLookup = async (zip) => {
+export const nominatimZip: ZipLookup = async (zip) => {
   const url = `https://nominatim.openstreetmap.org/search?postalcode=${encodeURIComponent(zip)}&country=us&format=json&limit=1`
   const res = await fetch(url, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`Zip lookup failed (${res.status})`)
   const [hit] = (await res.json()) as { lat: string; lon: string }[]
   return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null
 }
+
+/**
+ * Zip centres from our own copy of the US Census zip list, saved with the site by
+ * scripts/zip-centers.ts as zips/<first 3 digits>.json ({ "65801": [lat, lng] }).
+ * Falls back to the OpenStreetMap geocoder when the copy is missing.
+ */
+export function makeZipLookup(baseUrl: string, fetchFn: typeof fetch = (...a) => fetch(...a), fallback: ZipLookup = nominatimZip): ZipLookup {
+  return async (zip) => {
+    try {
+      const res = await fetchFn(`${baseUrl}zips/${zip.slice(0, 3)}.json`)
+      if (res.ok) {
+        const table = (await res.json()) as Record<string, [number, number]>
+        const hit = table[zip]
+        if (hit) return { lat: hit[0], lng: hit[1] }
+      }
+    } catch {
+      // Use the geocoder below.
+    }
+    return fallback(zip)
+  }
+}
+
+export const lookupZip: ZipLookup = makeZipLookup(import.meta.env?.BASE_URL ?? '/')

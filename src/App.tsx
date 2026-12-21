@@ -40,6 +40,8 @@ interface Props {
 }
 
 const defaultNearby = makeNearbyLoader(import.meta.env.BASE_URL)
+/** How far from you (or the searched area) a place can be and still be listed. */
+const NEARBY_MILES = 25
 const defaultHoursFile = () => loadPlaceHours(import.meta.env.BASE_URL)
 const defaultHours = (osmId: string) => fetchOsmHours(osmId)
 const defaultSearch: PlaceSearchFn = (q, near, signal) => photonSearch(q, near, fetch, signal)
@@ -69,6 +71,10 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
   const [reviews, setReviews] = useState<Review[]>([])
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
   const [here, setHere] = useState<LatLng | null>(null)
+  const hereRef = useRef<LatLng | null>(null)
+  useEffect(() => {
+    hereRef.current = here
+  }, [here])
   const [center, setCenter] = useState<LatLng>(home)
   const [mapCenter, setMapCenter] = useState<LatLng>(home)
   const [lastLookup, setLastLookup] = useState<LatLng | null>(null)
@@ -135,6 +141,29 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
     )
   }, [lookup])
 
+  // A zip saved while the lookup service was down has no map centre yet: look it up again now.
+  const zipRetried = useRef(false)
+  useEffect(() => {
+    if (welcoming || zipRetried.current || !profile.zip || profile.zipCenter) return
+    zipRetried.current = true
+    const zip = profile.zip
+    void lookupZip(zip)
+      .then((zipCenter) => {
+        const current = loadProfile()
+        // Skip if the zip changed meanwhile (e.g. the account's profile loaded).
+        if (!zipCenter || !current || current.zip !== zip) return
+        const next = { ...current, zipCenter }
+        saveProfile(next)
+        setProfile(next)
+        homeRef.current = zipCenter
+        if (!hereRef.current) {
+          setCenter(zipCenter)
+          void lookup(zipCenter)
+        }
+      })
+      .catch(() => {})
+  }, [welcoming, profile.zip, profile.zipCenter, lookupZip, lookup])
+
   // Ask for location once the welcome screen is out of the way.
   useEffect(() => {
     if (!welcoming) locate()
@@ -196,9 +225,15 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
   }, [userStations, osmStations, placeHours])
   // Without the user's location, sort by what's near the map's centre but don't show distances.
   const views = useMemo(() => {
-    const sorted = buildViews(stations, reviews, filters, here ?? mapCenter)
+    // Only list places near where you are or where the map was searched, so a parent in
+    // Missouri isn't shown Dallas spots. Searching by name still finds anything.
+    const area = lastLookup ?? mapCenter
+    const nearby = (s: Station) =>
+      distanceMiles(area, s) <= NEARBY_MILES || (here !== null && distanceMiles(here, s) <= NEARBY_MILES)
+    const shown = filters.query.trim() ? stations : stations.filter(nearby)
+    const sorted = buildViews(shown, reviews, filters, here ?? mapCenter)
     return here ? sorted : sorted.map((v) => ({ ...v, distance: null }))
-  }, [stations, reviews, filters, here, mapCenter])
+  }, [stations, reviews, filters, here, mapCenter, lastLookup])
   const selected = views.find((v) => v.station.id === selectedId) ?? null
   const movedAway = lastLookup !== null && distanceMiles(lastLookup, mapCenter) > RESEARCH_DISTANCE_MILES
 
