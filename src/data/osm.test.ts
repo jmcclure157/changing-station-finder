@@ -56,6 +56,17 @@ describe('OpenStreetMap loader', () => {
     expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['busy', 'backup'])
   })
 
+  it("doesn't wait on a slow server: asks the next one and takes the first answer", async () => {
+    const fetchFn = vi.fn((url: string, init: { signal?: AbortSignal }) =>
+      url === 'slow'
+        ? new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
+        : Promise.resolve({ ok: true, json: async () => sample }),
+    )
+    const out = await fetchOsmStations({ lat: 1, lng: 2 }, 1000, fetchFn as never, ['slow', 'fast', 'spare'], memoryCache(), 10)
+    expect(out).toHaveLength(3)
+    expect(fetchFn.mock.calls.map((c) => c[0])).toEqual(['slow', 'fast'])
+  })
+
   it('uses the last results for the area when every server fails', async () => {
     const cache = memoryCache()
     const ok = vi.fn().mockResolvedValue({ ok: true, json: async () => sample })

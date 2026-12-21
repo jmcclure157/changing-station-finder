@@ -15,7 +15,10 @@ export const OVERPASS_URLS = [
   OVERPASS_URL,
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ]
+/** If a server hasn't answered after this long, also ask the next one and take whichever answers first. */
+export const HEDGE_DELAY_MS = 2500
 const REQUEST_TIMEOUT_MS = 20000
 const CACHE_PREFIX = 'changy.osm.'
 export const DEFAULT_RADIUS_METERS = 8000
@@ -122,9 +125,11 @@ export function cacheKey(center: LatLng, radiusMeters: number): string {
   return `${CACHE_PREFIX}${center.lat.toFixed(2)},${center.lng.toFixed(2)},${Math.round(radiusMeters)}`
 }
 
-async function fetchFrom(url: string, query: string, fetchFn: typeof fetch): Promise<Station[]> {
+async function fetchFrom(url: string, query: string, fetchFn: typeof fetch, signal?: AbortSignal): Promise<Station[]> {
   const controller = typeof AbortController === 'undefined' ? undefined : new AbortController()
   const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : undefined
+  const stop = () => controller?.abort()
+  signal?.addEventListener('abort', stop)
   try {
     const res = await fetchFn(url, {
       method: 'POST',
@@ -136,7 +141,53 @@ async function fetchFrom(url: string, query: string, fetchFn: typeof fetch): Pro
     return parseOverpass(await res.json())
   } finally {
     if (timer) clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
   }
+}
+
+/**
+ * Asks the servers in order, but doesn't wait on a slow one: after `hedgeMs`
+ * (or as soon as a server fails) the next one is asked too, and the first
+ * good answer wins. The rest are cancelled.
+ */
+function firstAnswer(urls: string[], query: string, fetchFn: typeof fetch, hedgeMs: number): Promise<Station[]> {
+  return new Promise((resolve, reject) => {
+    const done = typeof AbortController === 'undefined' ? undefined : new AbortController()
+    let next = 0
+    let failed = 0
+    let settled = false
+    let lastError: unknown = new Error('OpenStreetMap lookup failed')
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const launch = () => {
+      if (settled || next >= urls.length) return
+      const url = urls[next++]
+      if (timer) clearTimeout(timer)
+      timer = next < urls.length ? setTimeout(launch, hedgeMs) : undefined
+      fetchFrom(url, query, fetchFn, done?.signal).then(
+        (stations) => {
+          if (settled) return
+          settled = true
+          if (timer) clearTimeout(timer)
+          done?.abort()
+          resolve(stations)
+        },
+        (err) => {
+          if (settled) return
+          lastError = err
+          failed++
+          if (failed === urls.length) {
+            settled = true
+            reject(lastError)
+          } else {
+            launch()
+          }
+        },
+      )
+    }
+    if (urls.length === 0) reject(lastError)
+    else launch()
+  })
 }
 
 export async function fetchOsmStations(
@@ -145,32 +196,29 @@ export async function fetchOsmStations(
   fetchFn: typeof fetch = fetch,
   urls: string[] = OVERPASS_URLS,
   cache: Cache | undefined = defaultCache(),
+  hedgeMs = HEDGE_DELAY_MS,
 ): Promise<Station[]> {
   const query = buildQuery(center, radiusMeters)
   const key = cacheKey(center, radiusMeters)
-  let lastError: unknown = new Error('OpenStreetMap lookup failed')
-  for (const url of urls) {
+  try {
+    const stations = await firstAnswer(urls, query, fetchFn, hedgeMs)
     try {
-      const stations = await fetchFrom(url, query, fetchFn)
-      try {
-        cache?.setItem(key, JSON.stringify(stations))
-      } catch {
-        // Storage full or blocked: results still show, they just aren't remembered.
-      }
-      return stations
-    } catch (err) {
-      lastError = err
-    }
-  }
-  const saved = cache?.getItem(key)
-  if (saved) {
-    try {
-      return JSON.parse(saved) as Station[]
+      cache?.setItem(key, JSON.stringify(stations))
     } catch {
-      // Fall through to the error below.
+      // Storage full or blocked: results still show, they just aren't remembered.
     }
+    return stations
+  } catch (err) {
+    const saved = cache?.getItem(key)
+    if (saved) {
+      try {
+        return JSON.parse(saved) as Station[]
+      } catch {
+        // Fall through to the error below.
+      }
+    }
+    throw err
   }
-  throw lastError
 }
 
 /** Combine sources, dropping OSM entries that sit on top of a known or user-added station (~50 m). */
