@@ -131,12 +131,14 @@ legend { font-weight: 800; padding: 0 6px; }
 .leaflet-bar a { color: var(--ink) !important; font-weight: 800; }
 @media (max-width: 420px) { select { font-size: 13px; padding: 10px 8px; } }
 
-/* Editable kid's name in the headline */
-.kidname__btn { all: unset; cursor: pointer; color: var(--teal); text-decoration: underline wavy var(--sun) 3px; text-underline-offset: 6px; display: inline-flex; align-items: center; gap: 4px; }
-.kidname__btn svg { flex: none; opacity: 0.7; }
-.kidname__btn:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 6px; }
-.kidname { display: grid; gap: 6px; margin: 4px 0 14px; }
-.kidname label { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; font-size: 1.3rem; }
-.kidname__row { display: flex; gap: 8px; }
-.kidname__row input { flex: 1; }
-.kidname .hint { margin: 0; }
+/* Header actions, welcome and settings */
+.header__actions { display: flex; gap: 8px; align-items: center; }
+.iconbtn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+.kidname { color: var(--teal); text-decoration: underline wavy var(--sun) 3px; text-underline-offset: 6px; }
+.field { display: grid; gap: 6px; font-weight: 800; }
+.field .hint { margin: 0; font-weight: 600; }
+.welcome { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--teal-soft); }
+.welcome__card { width: 100%; max-width: 440px; background: var(--bg); border: var(--line); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink); padding: 24px 20px; }
+.welcome__card h1 { margin-top: 14px; }
+.welcome__skip { display: block; margin: 14px auto 0; }
+.field input { font-weight: 600; }
