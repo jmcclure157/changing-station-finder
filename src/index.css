@@ -141,6 +141,8 @@ legend { font-weight: 800; padding: 0 6px; }
 .welcome__card { width: 100%; max-width: 440px; background: var(--bg); border: var(--line); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink); padding: 24px 20px; }
 .welcome__card h1 { margin-top: 14px; }
 .welcome__skip { display: block; margin: 14px auto 0; }
+.welcome__privacy { display: block; width: fit-content; margin: 18px auto 0; font-size: 0.9rem; }
+.settings__privacy { margin: 24px 0 0; font-size: 0.9rem; }
 .field input { font-weight: 600; }
 .banner--error { background: #ffe1da; color: var(--warn); }
 .account { margin-bottom: 8px; }

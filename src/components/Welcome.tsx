@@ -28,7 +28,7 @@ export function Welcome({ auth, lookupZip, onDone }: Props) {
         ) : (
           <>
             <h1>Clean changing tables, wherever you are.</h1>
-            <p className="muted">Tell us a little about your crew so we can make it yours. No email or password needed. You can change this any time in Settings.</p>
+            <p className="muted">Tell us a little about your crew so we can make it yours. Your little one’s name stays on this phone. No email or password needed. You can change this any time in Settings.</p>
             <ProfileForm initial={EMPTY_PROFILE} lookupZip={lookupZip} submitLabel="Let's go" onSave={onDone} />
             <button type="button" className="link welcome__skip" onClick={() => onDone(EMPTY_PROFILE)}>Skip for now</button>
             {auth.enabled && (
@@ -36,6 +36,7 @@ export function Welcome({ auth, lookupZip, onDone }: Props) {
             )}
           </>
         )}
+        <a className="link welcome__privacy" href="./privacy.html">Privacy</a>
       </div>
     </div>
   )
