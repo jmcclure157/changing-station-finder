@@ -1,32 +1,67 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddStationForm } from './components/AddStationForm'
 import { FilterBar } from './components/FilterBar'
 import { MapView } from './components/MapView'
 import { StationDetail } from './components/StationDetail'
 import { StationList } from './components/StationList'
+import { KNOWN_STATIONS } from './data/known'
+import { fetchOsmStations, mergeStations } from './data/osm'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
+import { distanceMiles } from './lib/geo'
 import type { LatLng, Review, Station } from './types'
 
-// Used until the browser shares the user's location (downtown Chicago, where the sample data lives).
-const FALLBACK_CENTER: LatLng = { lat: 41.8843, lng: -87.6276 }
+// Used until the browser shares the user's location.
+export const FALLBACK_CENTER: LatLng = { lat: 32.8241, lng: -96.7907 } // Knox-Henderson, Dallas
 
-export default function App({ store }: { store: DataStore }) {
-  const [stations, setStations] = useState<Station[]>([])
+/** Pan this far (miles) from the last lookup before offering "Search this area". */
+const RESEARCH_DISTANCE_MILES = 2
+
+type OsmStatus = 'idle' | 'loading' | 'done' | 'error'
+
+interface Props {
+  store: DataStore
+  loadNearby?: (center: LatLng) => Promise<Station[]>
+}
+
+export default function App({ store, loadNearby = fetchOsmStations }: Props) {
+  const [userStations, setUserStations] = useState<Station[]>([])
+  const [osmStations, setOsmStations] = useState<Station[]>([])
+  const [osmStatus, setOsmStatus] = useState<OsmStatus>('idle')
   const [reviews, setReviews] = useState<Review[]>([])
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
   const [user, setUser] = useState<LatLng | null>(null)
   const [center, setCenter] = useState<LatLng>(FALLBACK_CENTER)
+  const [mapCenter, setMapCenter] = useState<LatLng>(FALLBACK_CENTER)
+  const [lastLookup, setLastLookup] = useState<LatLng | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [picked, setPicked] = useState<LatLng | null>(null)
   const [locError, setLocError] = useState<string | null>(null)
+  const lookupId = useRef(0)
 
   const reload = useCallback(async () => {
     const [s, r] = await Promise.all([store.listStations(), store.listReviews()])
-    setStations(s)
+    setUserStations(s)
     setReviews(r)
   }, [store])
+
+  const lookup = useCallback(
+    async (at: LatLng) => {
+      const id = ++lookupId.current
+      setLastLookup(at)
+      setOsmStatus('loading')
+      try {
+        const found = await loadNearby(at)
+        if (id !== lookupId.current) return
+        setOsmStations(found)
+        setOsmStatus('done')
+      } catch {
+        if (id === lookupId.current) setOsmStatus('error')
+      }
+    },
+    [loadNearby],
+  )
 
   useEffect(() => {
     void reload()
@@ -35,6 +70,7 @@ export default function App({ store }: { store: DataStore }) {
   const locate = useCallback(() => {
     if (!navigator.geolocation) {
       setLocError('Location is not available in this browser.')
+      void lookup(FALLBACK_CENTER)
       return
     }
     navigator.geolocation.getCurrentPosition(
@@ -43,18 +79,31 @@ export default function App({ store }: { store: DataStore }) {
         setUser(here)
         setCenter(here)
         setLocError(null)
+        void lookup(here)
       },
-      () => setLocError('Location is off, so distances are hidden. Showing sample area.'),
+      () => {
+        setLocError('Location is off, so distances are hidden. Showing Dallas; drag the map to look elsewhere.')
+        void lookup(FALLBACK_CENTER)
+      },
       { enableHighAccuracy: true, timeout: 10000 },
     )
-  }, [])
+  }, [lookup])
 
   useEffect(() => {
     locate()
   }, [locate])
 
-  const views = useMemo(() => buildViews(stations, reviews, filters, user), [stations, reviews, filters, user])
+  const stations = useMemo(
+    () => mergeStations(KNOWN_STATIONS, userStations, osmStations),
+    [userStations, osmStations],
+  )
+  // Without the user's location, sort by what's near the map's centre but don't show distances.
+  const views = useMemo(() => {
+    const sorted = buildViews(stations, reviews, filters, user ?? mapCenter)
+    return user ? sorted : sorted.map((v) => ({ ...v, distance: null }))
+  }, [stations, reviews, filters, user, mapCenter])
   const selected = views.find((v) => v.station.id === selectedId) ?? null
+  const movedAway = lastLookup !== null && distanceMiles(lastLookup, mapCenter) > RESEARCH_DISTANCE_MILES
 
   function select(id: string) {
     setAdding(false)
@@ -71,15 +120,21 @@ export default function App({ store }: { store: DataStore }) {
       </header>
       {locError && <p className="banner">{locError}</p>}
 
-      <MapView
-        center={center}
-        user={user}
-        views={views}
-        selectedId={selectedId}
-        onSelect={select}
-        picked={adding ? picked : null}
-        onPick={adding ? setPicked : undefined}
-      />
+      <div className="mapwrap">
+        <MapView
+          center={center}
+          user={user}
+          views={views}
+          selectedId={selectedId}
+          onSelect={select}
+          picked={adding ? picked : null}
+          onPick={adding ? setPicked : undefined}
+          onMove={setMapCenter}
+        />
+        {movedAway && osmStatus !== 'loading' && (
+          <button className="research" onClick={() => void lookup(mapCenter)}>Search this area</button>
+        )}
+      </div>
 
       <main className="panel">
         {adding ? (
@@ -106,6 +161,13 @@ export default function App({ store }: { store: DataStore }) {
         ) : (
           <>
             <FilterBar filters={filters} onChange={setFilters} />
+            {osmStatus === 'loading' && <p className="status">Looking up changing tables nearby…</p>}
+            {osmStatus === 'error' && (
+              <p className="status status--error">
+                Couldn't reach OpenStreetMap, so only saved places are shown.{' '}
+                <button className="link" onClick={() => void lookup(lastLookup ?? mapCenter)}>Try again</button>
+              </p>
+            )}
             <StationList views={views} onSelect={select} />
           </>
         )}
@@ -114,7 +176,7 @@ export default function App({ store }: { store: DataStore }) {
       {!adding && (
         <button
           className="fab"
-          aria-label="Add a changing station"
+          aria-label="Add a place"
           onClick={() => {
             setSelectedId(null)
             setPicked(user)

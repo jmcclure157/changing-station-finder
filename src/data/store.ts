@@ -1,14 +1,13 @@
 import type { Review, Station } from '../types'
-import { seedReviews, seedStations } from './seed'
 
 /**
- * Everything the UI needs from storage. The first version keeps data in the
- * browser (LocalStore); a shared backend such as Supabase can implement this
+ * Everything the UI needs from storage for user-added stations and reviews.
+ * The first version keeps data in the browser (LocalStore); a shared backend such as Supabase can implement this
  * same interface later without touching the UI.
  */
 export interface DataStore {
   listStations(): Promise<Station[]>
-  addStation(input: Omit<Station, 'id' | 'createdAt'>): Promise<Station>
+  addStation(input: Omit<Station, 'id' | 'createdAt' | 'source'>): Promise<Station>
   listReviews(): Promise<Review[]>
   addReview(input: Omit<Review, 'id' | 'createdAt'>): Promise<Review>
 }
@@ -25,9 +24,17 @@ export class LocalStore implements DataStore {
 
   constructor(storage: Storage = window.localStorage) {
     this.storage = storage
-    if (this.storage.getItem(STATIONS_KEY) === null) {
-      this.write(STATIONS_KEY, seedStations)
-      this.write(REVIEWS_KEY, seedReviews)
+    this.removeSampleData()
+  }
+
+  /** v0.1 seeded made-up "(sample)" places with ids starting "seed-"; clear them out. */
+  private removeSampleData(): void {
+    const stations = this.read<Station>(STATIONS_KEY)
+    const reviews = this.read<Review>(REVIEWS_KEY)
+    const isSeed = (id: string) => id.startsWith('seed-')
+    if (stations.some((s) => isSeed(s.id)) || reviews.some((r) => isSeed(r.id))) {
+      this.write(STATIONS_KEY, stations.filter((s) => !isSeed(s.id)))
+      this.write(REVIEWS_KEY, reviews.filter((r) => !isSeed(r.id) && !isSeed(r.stationId)))
     }
   }
 
@@ -44,11 +51,11 @@ export class LocalStore implements DataStore {
   }
 
   async listStations(): Promise<Station[]> {
-    return this.read<Station>(STATIONS_KEY)
+    return this.read<Station>(STATIONS_KEY).map((s) => ({ ...s, source: 'user' as const }))
   }
 
-  async addStation(input: Omit<Station, 'id' | 'createdAt'>): Promise<Station> {
-    const station: Station = { ...input, id: newId(), createdAt: new Date().toISOString() }
+  async addStation(input: Omit<Station, 'id' | 'createdAt' | 'source'>): Promise<Station> {
+    const station: Station = { ...input, id: newId(), source: 'user', createdAt: new Date().toISOString() }
     this.write(STATIONS_KEY, [...this.read<Station>(STATIONS_KEY), station])
     return station
   }

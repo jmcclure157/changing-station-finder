@@ -26,7 +26,7 @@ h3 { font-size: 0.95rem; margin: 18px 0 6px; }
   .app { grid-template-columns: 420px 1fr; grid-template-rows: auto auto 1fr; height: 100dvh; }
   .header, .banner { grid-column: 1 / -1; }
   .panel { grid-row: 3; grid-column: 1; border-right: 1px solid var(--border); }
-  .map { grid-row: 3; grid-column: 2; }
+  .mapwrap { grid-row: 3; grid-column: 2; }
 }
 
 .muted { color: var(--muted); font-size: 0.9rem; }
@@ -70,3 +70,18 @@ fieldset { border: 1px solid var(--border); border-radius: 10px; display: grid; 
 
 .pin { width: 34px; height: 34px; display: grid; place-items: center; font-size: 18px; background: #fff; border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
 .pin--selected { background: var(--accent); transform: scale(1.2); }
+
+.mapwrap { position: relative; min-height: 0; }
+.mapwrap .map { position: absolute; inset: 0; }
+.research { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 500; padding: 8px 14px; border: none; border-radius: 999px; background: var(--card); color: var(--accent); font: inherit; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: pointer; }
+.status { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
+.status--error { color: var(--warn); }
+.card--none { background: #fafafa; }
+.card__bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #f1f1f1; color: var(--muted); }
+.tag--known { background: #e6f6ec; color: #17733a; }
+.none-banner { padding: 12px; border-radius: 10px; background: #fdecea; color: #b42318; font-weight: 600; }
+.pin--none { border-color: #b42318; color: #b42318; font-weight: 700; }
+.toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.toggle button { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font: inherit; cursor: pointer; }
+.toggle button.on { border-color: var(--accent); background: #e8f0fe; font-weight: 600; }

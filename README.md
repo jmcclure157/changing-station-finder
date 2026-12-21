@@ -2,15 +2,20 @@
 
 A mobile-friendly web app that helps parents find a clean baby changing station nearby, check whether a restaurant has one before booking, and read or leave cleanliness reviews.
 
-## What it does (v0.1)
+## What it does
 
-- **Map + list of nearby stations**, sorted by distance once you share your location.
-- **Search and filters**: by name (check a restaurant before you reserve), place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
-- **Station pages**: average cleanliness, a warning if visitors found the table broken, what's stocked (liners, wipes, trash, sink), tips, and directions.
+- **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). Drag the map and tap **Search this area** to look elsewhere.
+- **Known places list** (`src/data/known.ts`): spots we've confirmed, shown to everyone. Includes places confirmed to have **no** changing table, which only appear when you search for them by name, so you can check a restaurant before booking.
+- **Search and filters**: by name, place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
+- **Station pages**: average cleanliness, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
 - **Reviews**: 1–5 star cleanliness rating, "was it working?" and an optional comment.
-- **Add a station**: tap **+**, tap the map where it is, fill in the details.
+- **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
 
-> **Note:** this first version stores everything in your browser (`localStorage`), so reviews aren't shared between people or devices yet. The five places it starts with are made-up samples labelled "(sample)". All storage goes through the `DataStore` interface in `src/data/store.ts`, so a shared backend (e.g. Supabase) can be swapped in without UI changes.
+> **Note:** your own reviews and added places are stored in your browser (`localStorage`), so they aren't shared between people or devices yet. To share a place with everyone today, add it to `src/data/known.ts`. All storage goes through the `DataStore` interface in `src/data/store.ts`, so a shared backend can be swapped in later.
+
+### Adding a known place
+
+Add an entry to `KNOWN_STATIONS` in `src/data/known.ts` with a stable `id`, name, address and coordinates. Set `hasTable: false` for a place that does **not** have one.
 
 ## Use it online
 
@@ -42,6 +47,5 @@ React 19 + TypeScript + Vite, Leaflet with OpenStreetMap tiles (no API key neede
 ## Ideas for next steps
 
 - Shared backend and accounts so reviews are public
-- Pull existing changing-table data from OpenStreetMap (`changing_table=yes`)
 - Photos with reviews, "last checked" freshness, and reporting broken tables
 - Installable PWA for quick access on the go
