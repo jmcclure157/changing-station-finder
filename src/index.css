@@ -185,3 +185,4 @@ legend { font-weight: 800; padding: 0 6px; }
 .hours-week li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .hours-week li.today { font-weight: 800; }
 .small { font-size: .8rem; }
+.tag--likely { background: #fff1d6; border-style: dashed; }

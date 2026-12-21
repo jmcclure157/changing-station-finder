@@ -4,7 +4,7 @@ import { formatDistance } from '../lib/geo'
 import { DiaperPicker, Diapers } from './Diapers'
 import { WeekHours } from './OpenStatus'
 import { parseHours } from '../lib/hours'
-import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, type ReportReason, type Review } from '../types'
+import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, LIKELY_NOTE, type ReportReason, type Review } from '../types'
 
 interface Props {
   view: StationView
@@ -165,6 +165,7 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onReport }:
         {distance !== null && ` · ${formatDistance(distance)} away`}
       </p>
       <p className="muted">{SOURCE_LABELS[station.source]}</p>
+      {station.likely && rating.count === 0 && <p className="banner">{LIKELY_NOTE}</p>}
 
       <div className="summary">
         {rating.average !== null ? (
