@@ -2,8 +2,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AuthService, AuthUser } from '../lib/auth'
 import { cleanName, cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
-import type { Amenities, PlaceType, RestroomLocation, Review, Station } from '../types'
-import type { DataStore } from './store'
+import type { Amenities, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
+import { checkReport, type DataStore } from './store'
 
 export function makeClient(url: string, key: string): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
@@ -132,6 +132,18 @@ export class SupabaseStore implements DataStore {
       .single()
     if (error) throw error
     return reviewFromRow(data as ReviewRow)
+  }
+
+  async addReport(input: ReportInput): Promise<void> {
+    const note = checkReport(input)
+    // Insert only: parents can't read reports back, so no .select(). user_id is filled in by the database.
+    const { error } = await this.db.from('reports').insert({
+      station_id: input.stationId,
+      review_id: input.reviewId ?? null,
+      reason: input.reason,
+      note: note ?? null,
+    })
+    if (error) throw error
   }
 }
 
