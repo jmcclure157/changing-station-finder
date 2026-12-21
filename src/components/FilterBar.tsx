@@ -31,7 +31,7 @@ export function FilterBar({ filters, onChange }: Props) {
           ))}
         </select>
         <select aria-label="Minimum cleanliness" value={filters.minRating} onChange={(e) => set('minRating', Number(e.target.value))}>
-          <option value={0}>Clean rating</option>
+          <option value={0}>Cleanliness</option>
           <option value={3}>3+ diapers clean</option>
           <option value={4}>4+ diapers clean</option>
         </select>

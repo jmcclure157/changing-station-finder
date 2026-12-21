@@ -38,7 +38,7 @@ export function AddStationForm({ picked, onCancel, onSave }: Props) {
       <button className="detail__close" onClick={onCancel} aria-label="Close">✕</button>
       <h2>Add a place</h2>
       <p className={picked ? 'muted' : 'warn'}>
-        {picked ? '📍 Location set. Tap the map again to move it.' : 'Tap the map where the place is.'}
+        {picked ? 'Location set. Tap the map again to move it.' : 'Tap the map where the place is.'}
       </p>
       <form className="form" onSubmit={submit}>
         <input placeholder="Place name" value={name} onChange={(e) => setName(e.target.value)} required />
