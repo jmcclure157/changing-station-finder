@@ -19,7 +19,7 @@ describe('SupabaseAuth spam protection', () => {
     const auth = new SupabaseAuth(db, getToken)
 
     await expect(auth.startAnonymous(profile)).resolves.toMatchObject({ id: 'u1', anonymous: true })
-    expect(signInAnonymously.mock.calls[0][0].options).toMatchObject({ captchaToken: 'token-1', data: { child_name: 'Rocky' } })
+    expect(signInAnonymously.mock.calls[0][0].options).toMatchObject({ captchaToken: 'token-1', data: { child_name: null } })
 
     await auth.sendSignInLink(' a@b.co ')
     expect(signInWithOtp.mock.calls[0][0]).toMatchObject({ email: 'a@b.co', options: { captchaToken: 'token-2', shouldCreateUser: false } })

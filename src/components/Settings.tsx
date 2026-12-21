@@ -52,6 +52,8 @@ export function Settings({ profile, user, auth, lookupZip, onSave, onClose }: Pr
           )}
         </div>
       )}
+
+      <p className="settings__privacy"><a className="link" href="./privacy.html">Privacy</a></p>
     </section>
   )
 }

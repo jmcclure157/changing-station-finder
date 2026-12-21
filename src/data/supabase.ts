@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AuthService, AuthUser } from '../lib/auth'
-import { cleanName, cleanZip, type Profile } from '../lib/profile'
+import { cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
 import type { Amenities, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
 import { checkReport, type DataStore } from './store'
@@ -65,9 +65,10 @@ export function reviewFromRow(r: ReviewRow): Review {
 const userOf = (u: { id: string; email?: string; is_anonymous?: boolean } | null | undefined): AuthUser | null =>
   u ? { id: u.id, email: u.email || null, anonymous: Boolean(u.is_anonymous) } : null
 
+// The child's name stays on the phone: it is never sent to the database.
 const profileMetadata = (profile: Profile) => ({
   // Picked up by the database trigger that creates the profile row.
-  child_name: cleanName(profile.childName),
+  child_name: null,
   zip: cleanZip(profile.zip),
   zip_lat: profile.zipCenter?.lat ?? null,
   zip_lng: profile.zipCenter?.lng ?? null,
@@ -201,13 +202,14 @@ export class SupabaseAuth implements AuthService {
   async loadProfile(user: AuthUser): Promise<Profile | null> {
     const { data, error } = await this.db
       .from('profiles')
-      .select('child_name, zip, zip_lat, zip_lng')
+      .select('zip, zip_lat, zip_lng')
       .eq('id', user.id)
       .maybeSingle()
     if (error) throw error
     if (!data) return null
     return {
-      childName: data.child_name ?? '',
+      // The name lives only on the phone; the account has the zip.
+      childName: '',
       zip: data.zip ?? '',
       zipCenter: data.zip_lat != null && data.zip_lng != null ? { lat: data.zip_lat, lng: data.zip_lng } : undefined,
     }
@@ -216,7 +218,8 @@ export class SupabaseAuth implements AuthService {
   async saveProfile(user: AuthUser, profile: Profile): Promise<void> {
     const { error } = await this.db.from('profiles').upsert({
       id: user.id,
-      child_name: cleanName(profile.childName),
+      // Never the child's name (the column is NOT NULL, so blank it; this also clears any saved before).
+      child_name: '',
       zip: cleanZip(profile.zip),
       zip_lat: profile.zipCenter?.lat ?? null,
       zip_lng: profile.zipCenter?.lng ?? null,

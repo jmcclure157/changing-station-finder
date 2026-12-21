@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy · changy</title>
+    <meta name="theme-color" content="#fff7e8" />
+    <meta name="description" content="What changy keeps on your phone, what it stores, and what it shares, in plain language." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      :root {
+        --bg: #fff7e8;
+        --card: #ffffff;
+        --ink: #1d2b36;
+        --muted: #4b5a66;
+        --teal: #0b5d66;
+        --teal-soft: #bfe9e4;
+        --coral: #ff6b4a;
+        --sun: #ffd23f;
+        --line: 3px solid var(--ink);
+        font-family: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--ink);
+        background: var(--teal-soft);
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 24px 16px 40px; }
+      main { max-width: 640px; margin: 0 auto; background: var(--bg); border: var(--line); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink); padding: 24px 20px 28px; }
+      h1, h2, .wordmark { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 600; }
+      .wordmark { font-size: 1.75rem; font-weight: 700; color: var(--teal); line-height: 1; margin: 0; text-decoration: none; display: inline-block; }
+      .wordmark span { color: var(--coral); }
+      h1 { font-size: 1.9rem; line-height: 1.1; margin: 14px 0 6px; }
+      .updated { color: var(--muted); margin: 0 0 14px; font-size: 0.95rem; }
+      .lead { font-size: 1.05rem; margin: 0 0 8px; }
+      section { background: var(--card); border: var(--line); border-radius: 18px; padding: 14px 16px; margin-top: 16px; }
+      section.sun { background: #fff3c4; }
+      h2 { font-size: 1.25rem; line-height: 1.2; margin: 0 0 6px; }
+      p { margin: 0 0 8px; }
+      ul { margin: 0 0 4px; padding-left: 1.2em; }
+      li { margin: 4px 0; }
+      li:last-child, p:last-child { margin-bottom: 0; }
+      a { color: var(--teal); font-weight: 800; }
+      a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+      .back { display: inline-block; margin-top: 22px; padding: 10px 18px; background: var(--coral); color: var(--ink); border: var(--line); border-radius: 999px; box-shadow: 4px 4px 0 var(--ink); text-decoration: none; }
+      .back:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--ink); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="wordmark" href="./">changy<span>.</span></a>
+      <h1>Privacy, in plain words</h1>
+      <p class="updated">Last updated December 21, 2026</p>
+      <p class="lead">changy helps parents find clean changing tables. We keep as little about you as we can.</p>
+
+      <section>
+        <h2>What stays on your phone</h2>
+        <ul>
+          <li><strong>Your child’s name.</strong> It is saved only in this browser on this phone. We never send it to our database.</li>
+          <li><strong>Your settings</strong> for the app.</li>
+          <li><strong>Your location.</strong> Your phone uses it to sort places by distance and show what’s near you.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>What’s public</h2>
+        <p>Places and reviews you add can be seen by everyone who uses changy. Your name and your child’s name are not attached to them.</p>
+      </section>
+
+      <section>
+        <h2>What our database stores</h2>
+        <ul>
+          <li>An anonymous account id, made for your phone the first time you add something. No email is needed.</li>
+          <li>Your home zip code, so your account can open the map in the right place.</li>
+          <li>Your email, only if you choose to add one so you can sign in on another phone.</li>
+          <li>Places, reviews, reports and feedback you send.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Location</h2>
+        <p>Your location is used on your phone. To find places, the area shown on the map is sent to free services built on OpenStreetMap. We don’t store your location.</p>
+      </section>
+
+      <section class="sun">
+        <h2>What we don’t do</h2>
+        <ul>
+          <li>No ads.</li>
+          <li>We don’t sell your data.</li>
+          <li>No tracking cookies.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>How to delete your data</h2>
+        <ul>
+          <li><strong>On your phone:</strong> clear this site’s data in your browser settings. That removes your child’s name, settings and anything saved on the phone.</li>
+          <li><strong>Your account or posts:</strong> send us a note with the feedback form in Settings and we’ll delete them.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Services we use</h2>
+        <ul>
+          <li><a href="https://supabase.com">Supabase</a> stores accounts, places and reviews.</li>
+          <li><a href="https://pages.github.com">GitHub Pages</a> hosts the app.</li>
+          <li>Services built on <a href="https://www.openstreetmap.org">OpenStreetMap</a> find nearby places and look up zip codes (Overpass, Photon and Nominatim).</li>
+          <li><a href="https://openfreemap.org">OpenFreeMap</a> and OpenStreetMap draw the map.</li>
+          <li><a href="https://fonts.google.com">Google Fonts</a> supplies the app’s lettering.</li>
+        </ul>
+        <p>Like any website, these services see your device’s internet address when your phone asks them for something.</p>
+      </section>
+
+      <a class="back" href="./">Back to changy</a>
+    </main>
+  </body>
+</html>

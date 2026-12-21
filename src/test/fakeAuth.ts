@@ -2,13 +2,16 @@ import { vi } from 'vitest'
 import type { AuthService, AuthUser } from '../lib/auth'
 import type { Profile } from '../lib/profile'
 
+/** What the account keeps: like the real database, never the child's name. */
+const stored = (p: Profile): Profile => ({ ...p, childName: '' })
+
 /** In-memory AuthService for tests. */
 export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | null; failAnonymous?: boolean } = {}) {
   let user = opts.user ?? null
-  let profile = opts.profile ?? null
+  let profile = opts.profile ? stored(opts.profile) : null
   const listeners = new Set<(u: AuthUser | null) => void>()
   const emit = () => listeners.forEach((l) => l(user))
-  const auth: AuthService = {
+  const auth: AuthService & { stored: () => Profile | null } = {
     enabled: true,
     currentUser: async () => user,
     onChange: (cb) => {
@@ -17,7 +20,7 @@ export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | nul
     },
     startAnonymous: vi.fn(async (p: Profile) => {
       if (opts.failAnonymous) throw new Error('Anonymous sign-ins are disabled')
-      profile = p
+      profile = stored(p)
       user = { id: 'anon1', email: null, anonymous: true }
       emit()
       return user
@@ -34,8 +37,10 @@ export function fakeAuth(opts: { user?: AuthUser | null; profile?: Profile | nul
     }),
     loadProfile: async () => profile,
     saveProfile: vi.fn(async (_u, p) => {
-      profile = p
+      profile = stored(p)
     }),
+    /** Test helper: what the account holds right now. */
+    stored: () => profile,
   }
   return auth
 }
