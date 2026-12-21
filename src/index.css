@@ -130,3 +130,13 @@ legend { font-weight: 800; padding: 0 6px; }
 .leaflet-bar { border: var(--line) !important; border-radius: 14px !important; overflow: hidden; box-shadow: none !important; }
 .leaflet-bar a { color: var(--ink) !important; font-weight: 800; }
 @media (max-width: 420px) { select { font-size: 13px; padding: 10px 8px; } }
+
+/* Editable kid's name in the headline */
+.kidname__btn { all: unset; cursor: pointer; color: var(--teal); text-decoration: underline wavy var(--sun) 3px; text-underline-offset: 6px; display: inline-flex; align-items: center; gap: 4px; }
+.kidname__btn svg { flex: none; opacity: 0.7; }
+.kidname__btn:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 6px; }
+.kidname { display: grid; gap: 6px; margin: 4px 0 14px; }
+.kidname label { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; font-size: 1.3rem; }
+.kidname__row { display: flex; gap: 8px; }
+.kidname__row input { flex: 1; }
+.kidname .hint { margin: 0; }

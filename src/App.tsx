@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AddStationForm } from './components/AddStationForm'
 import { FilterBar } from './components/FilterBar'
+import { KidHeadline } from './components/KidHeadline'
 import { MapView } from './components/MapView'
 import { StationDetail } from './components/StationDetail'
 import { StationList } from './components/StationList'
@@ -166,7 +167,7 @@ export default function App({ store, loadNearby = fetchOsmStations }: Props) {
           />
         ) : (
           <>
-            <h1>Where can I change this little one?</h1>
+            <KidHeadline />
             <FilterBar filters={filters} onChange={setFilters} />
             {osmStatus === 'loading' && <p className="status">Looking up changing tables nearby…</p>}
             {osmStatus === 'error' && (

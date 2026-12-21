@@ -4,6 +4,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 
 ## What it does
 
+- **Personal touch**: tap "this little one" in the headline to put in your kid's name (e.g. "Where can I change Rocky?"). It's remembered on that device only.
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). Drag the map and tap **Search this area** to look elsewhere.
 - **Known places list** (`src/data/known.ts`): spots we've confirmed, shown to everyone. Includes places confirmed to have **no** changing table, which only appear when you search for them by name, so you can check a restaurant before booking.
 - **Search and filters**: by name, place type, which restroom it's in (women's, men's, family), and minimum cleanliness rating.
