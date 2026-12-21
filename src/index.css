@@ -142,3 +142,6 @@ legend { font-weight: 800; padding: 0 6px; }
 .welcome__card h1 { margin-top: 14px; }
 .welcome__skip { display: block; margin: 14px auto 0; }
 .field input { font-weight: 600; }
+.banner--error { background: #ffe1da; color: var(--warn); }
+.account { margin-bottom: 8px; }
+.account__row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: var(--line); border-radius: 18px; background: #fff; }

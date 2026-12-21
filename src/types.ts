@@ -68,5 +68,5 @@ export const LOCATION_LABELS: Record<RestroomLocation, string> = {
 export const SOURCE_LABELS: Record<StationSource, string> = {
   known: 'Verified by a parent',
   osm: 'From OpenStreetMap',
-  user: 'Added by you',
+  user: 'Added by a parent',
 }

@@ -10,6 +10,7 @@ import { KNOWN_STATIONS } from './data/known'
 import { fetchOsmStations, mergeStations } from './data/osm'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
+import { NoAuth, type AuthService, type AuthUser } from './lib/auth'
 import { distanceMiles } from './lib/geo'
 import { EMPTY_PROFILE, loadProfile, lookupZip as defaultLookupZip, saveProfile, type Profile, type ZipLookup } from './lib/profile'
 import type { LatLng, Review, Station } from './types'
@@ -26,9 +27,12 @@ interface Props {
   store: DataStore
   loadNearby?: (center: LatLng) => Promise<Station[]>
   lookupZip?: ZipLookup
+  auth?: AuthService
 }
 
-export default function App({ store, loadNearby = fetchOsmStations, lookupZip = defaultLookupZip }: Props) {
+export default function App({ store, loadNearby = fetchOsmStations, lookupZip = defaultLookupZip, auth = NoAuth }: Props) {
+  const [user, setUserAccount] = useState<AuthUser | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [savedProfile] = useState(loadProfile)
   const [profile, setProfile] = useState<Profile>(savedProfile ?? EMPTY_PROFILE)
   const [welcoming, setWelcoming] = useState(savedProfile === null)
@@ -43,7 +47,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   const [osmStatus, setOsmStatus] = useState<OsmStatus>('idle')
   const [reviews, setReviews] = useState<Review[]>([])
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
-  const [user, setUser] = useState<LatLng | null>(null)
+  const [here, setHere] = useState<LatLng | null>(null)
   const [center, setCenter] = useState<LatLng>(home)
   const [mapCenter, setMapCenter] = useState<LatLng>(home)
   const [lastLookup, setLastLookup] = useState<LatLng | null>(null)
@@ -54,9 +58,14 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   const lookupId = useRef(0)
 
   const reload = useCallback(async () => {
-    const [s, r] = await Promise.all([store.listStations(), store.listReviews()])
-    setUserStations(s)
-    setReviews(r)
+    try {
+      const [s, r] = await Promise.all([store.listStations(), store.listReviews()])
+      setUserStations(s)
+      setReviews(r)
+      setSaveError(null)
+    } catch {
+      setSaveError('Couldn’t load shared places and reviews. Check your connection and refresh.')
+    }
   }, [store])
 
   const lookup = useCallback(
@@ -89,7 +98,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const here = { lat: pos.coords.latitude, lng: pos.coords.longitude }
-        setUser(here)
+        setHere(here)
         setCenter(here)
         setLocError(null)
         void lookup(here)
@@ -108,11 +117,37 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
     if (!welcoming) locate()
   }, [locate, welcoming])
 
+  // Follow sign-in state; when signed in, the account's profile wins over this device's copy.
+  useEffect(() => {
+    let cancelled = false
+    const apply = async (u: AuthUser | null) => {
+      if (cancelled) return
+      setUserAccount(u)
+      if (!u) return
+      try {
+        const p = await auth.loadProfile(u)
+        if (cancelled || !p) return
+        saveProfile(p)
+        setProfile(p)
+        setWelcoming(false)
+      } catch {
+        // Keep the device copy if the account can't be read right now.
+      }
+    }
+    void auth.currentUser().then(apply)
+    const off = auth.onChange((u) => void apply(u))
+    return () => {
+      cancelled = true
+      off()
+    }
+  }, [auth])
+
   function updateProfile(next: Profile) {
     const homeMoved = next.zipCenter && (next.zipCenter.lat !== profile.zipCenter?.lat || next.zipCenter.lng !== profile.zipCenter?.lng)
     saveProfile(next)
     setProfile(next)
-    if (homeMoved && next.zipCenter && !user) {
+    if (user) void auth.saveProfile(user, next).catch(() => setSaveError('Couldn’t save to your account. Saved on this device.'))
+    if (homeMoved && next.zipCenter && !here) {
       homeRef.current = next.zipCenter
       setCenter(next.zipCenter)
       void lookup(next.zipCenter)
@@ -126,11 +161,19 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   )
   // Without the user's location, sort by what's near the map's centre but don't show distances.
   const views = useMemo(() => {
-    const sorted = buildViews(stations, reviews, filters, user ?? mapCenter)
-    return user ? sorted : sorted.map((v) => ({ ...v, distance: null }))
-  }, [stations, reviews, filters, user, mapCenter])
+    const sorted = buildViews(stations, reviews, filters, here ?? mapCenter)
+    return here ? sorted : sorted.map((v) => ({ ...v, distance: null }))
+  }, [stations, reviews, filters, here, mapCenter])
   const selected = views.find((v) => v.station.id === selectedId) ?? null
   const movedAway = lastLookup !== null && distanceMiles(lastLookup, mapCenter) > RESEARCH_DISTANCE_MILES
+
+  // With accounts switched on, adding places and reviews needs a signed-in parent.
+  const needsAccount = auth.enabled && !user
+  function openAccount() {
+    setAdding(false)
+    setSelectedId(null)
+    setSettingsOpen(true)
+  }
 
   function select(id: string) {
     setAdding(false)
@@ -143,7 +186,9 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   if (welcoming) {
     return (
       <Welcome
+        auth={auth}
         lookupZip={lookupZip}
+        onSignedIn={() => setWelcoming(false)}
         onDone={(p) => {
           saveProfile(p)
           setProfile(p)
@@ -186,11 +231,12 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
         </div>
       </header>
       {locError && <p className="banner">{locError}</p>}
+      {saveError && <p className="banner banner--error" role="alert">{saveError}</p>}
 
       <div className="mapwrap">
         <MapView
           center={center}
-          user={user}
+          user={here}
           views={views}
           selectedId={selectedId}
           onSelect={select}
@@ -207,11 +253,10 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
         {settingsOpen ? (
           <Settings
             profile={profile}
+            user={user}
+            auth={auth}
             lookupZip={lookupZip}
-            onSave={(p) => {
-              updateProfile(p)
-              setSettingsOpen(false)
-            }}
+            onSave={updateProfile}
             onClose={() => setSettingsOpen(false)}
           />
         ) : adding ? (
@@ -234,6 +279,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
               await store.addReview({ ...r, stationId: selected.station.id })
               await reload()
             }}
+            onNeedAccount={needsAccount ? openAccount : undefined}
           />
         ) : (
           <>
@@ -256,9 +302,10 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
           className="fab"
           aria-label="Add a place"
           onClick={() => {
+            if (needsAccount) return openAccount()
             setSelectedId(null)
             setSettingsOpen(false)
-            setPicked(user)
+            setPicked(here)
             setAdding(true)
           }}
         >+</button>

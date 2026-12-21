@@ -1,0 +1,200 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { AuthService, AuthUser } from '../lib/auth'
+import { cleanName, cleanZip, type Profile } from '../lib/profile'
+import { isValidRating } from '../lib/ratings'
+import type { Amenities, PlaceType, RestroomLocation, Review, Station } from '../types'
+import type { DataStore } from './store'
+
+export function makeClient(url: string, key: string): SupabaseClient {
+  return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
+}
+
+interface StationRow {
+  id: string
+  name: string
+  address: string
+  lat: number
+  lng: number
+  place_type: PlaceType
+  locations: RestroomLocation[]
+  amenities: Amenities | null
+  notes: string | null
+  has_table: boolean
+  created_at: string
+}
+
+interface ReviewRow {
+  id: string
+  station_id: string
+  cleanliness: number
+  friendliness: number | null
+  working: boolean
+  comment: string
+  created_at: string
+}
+
+export function stationFromRow(r: StationRow): Station {
+  return {
+    id: r.id,
+    name: r.name,
+    address: r.address,
+    lat: r.lat,
+    lng: r.lng,
+    placeType: r.place_type,
+    locations: r.locations ?? [],
+    amenities: r.amenities ?? undefined,
+    notes: r.notes ?? undefined,
+    hasTable: r.has_table ? undefined : false,
+    source: 'user',
+    createdAt: r.created_at,
+  }
+}
+
+export function reviewFromRow(r: ReviewRow): Review {
+  return {
+    id: r.id,
+    stationId: r.station_id,
+    cleanliness: r.cleanliness,
+    friendliness: r.friendliness ?? undefined,
+    working: r.working,
+    comment: r.comment,
+    createdAt: r.created_at,
+  }
+}
+
+const userOf = (u: { id: string; email?: string } | null | undefined): AuthUser | null =>
+  u ? { id: u.id, email: u.email ?? '' } : null
+
+/** Shared stations and reviews. Reading is open to everyone; writing needs a signed-in parent. */
+export class SupabaseStore implements DataStore {
+  private db: SupabaseClient
+  constructor(db: SupabaseClient) {
+    this.db = db
+  }
+
+  async listStations(): Promise<Station[]> {
+    const { data, error } = await this.db.from('stations').select('*').order('created_at').limit(2000)
+    if (error) throw error
+    return (data as StationRow[]).map(stationFromRow)
+  }
+
+  async addStation(input: Omit<Station, 'id' | 'createdAt' | 'source'>): Promise<Station> {
+    const { data, error } = await this.db
+      .from('stations')
+      .insert({
+        name: input.name,
+        address: input.address,
+        lat: input.lat,
+        lng: input.lng,
+        place_type: input.placeType,
+        locations: input.locations,
+        amenities: input.amenities ?? null,
+        notes: input.notes ?? null,
+        has_table: input.hasTable !== false,
+      })
+      .select()
+      .single()
+    if (error) throw error
+    return stationFromRow(data as StationRow)
+  }
+
+  async listReviews(): Promise<Review[]> {
+    const { data, error } = await this.db.from('reviews').select('*').order('created_at').limit(5000)
+    if (error) throw error
+    return (data as ReviewRow[]).map(reviewFromRow)
+  }
+
+  async addReview(input: Omit<Review, 'id' | 'createdAt'>): Promise<Review> {
+    if (!isValidRating(input.cleanliness)) throw new Error('Cleanliness must be 1–5 diapers')
+    if (input.friendliness !== undefined && !isValidRating(input.friendliness)) {
+      throw new Error('Baby friendliness must be 1–5 diapers')
+    }
+    const { data, error } = await this.db
+      .from('reviews')
+      .insert({
+        station_id: input.stationId,
+        cleanliness: input.cleanliness,
+        friendliness: input.friendliness ?? null,
+        working: input.working,
+        comment: input.comment,
+      })
+      .select()
+      .single()
+    if (error) throw error
+    return reviewFromRow(data as ReviewRow)
+  }
+}
+
+export class SupabaseAuth implements AuthService {
+  readonly enabled = true
+  private db: SupabaseClient
+  constructor(db: SupabaseClient) {
+    this.db = db
+  }
+
+  async currentUser(): Promise<AuthUser | null> {
+    const { data } = await this.db.auth.getSession()
+    return userOf(data.session?.user)
+  }
+
+  onChange(cb: (user: AuthUser | null) => void): () => void {
+    const { data } = this.db.auth.onAuthStateChange((_event, session) => cb(userOf(session?.user)))
+    return () => data.subscription.unsubscribe()
+  }
+
+  async signUp({ email, password, profile }: { email: string; password: string; profile: Profile }) {
+    const { data, error } = await this.db.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        // Picked up by the database trigger that creates the profile row.
+        data: {
+          child_name: cleanName(profile.childName),
+          zip: cleanZip(profile.zip),
+          zip_lat: profile.zipCenter?.lat ?? null,
+          zip_lng: profile.zipCenter?.lng ?? null,
+        },
+        emailRedirectTo: window.location.origin + window.location.pathname,
+      },
+    })
+    if (error) throw error
+    return { needsConfirmation: !data.session }
+  }
+
+  async signIn(email: string, password: string): Promise<void> {
+    const { error } = await this.db.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) throw error
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await this.db.auth.signOut()
+    if (error) throw error
+  }
+
+  async loadProfile(user: AuthUser): Promise<Profile | null> {
+    const { data, error } = await this.db
+      .from('profiles')
+      .select('child_name, zip, zip_lat, zip_lng')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (error) throw error
+    if (!data) return null
+    return {
+      childName: data.child_name ?? '',
+      zip: data.zip ?? '',
+      zipCenter: data.zip_lat != null && data.zip_lng != null ? { lat: data.zip_lat, lng: data.zip_lng } : undefined,
+    }
+  }
+
+  async saveProfile(user: AuthUser, profile: Profile): Promise<void> {
+    const { error } = await this.db.from('profiles').upsert({
+      id: user.id,
+      child_name: cleanName(profile.childName),
+      zip: cleanZip(profile.zip),
+      zip_lat: profile.zipCenter?.lat ?? null,
+      zip_lng: profile.zipCenter?.lng ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    if (error) throw error
+  }
+}
