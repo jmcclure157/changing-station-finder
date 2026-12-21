@@ -1,0 +1,72 @@
+:root {
+  --bg: #fbf8f4;
+  --card: #fff;
+  --text: #1f2933;
+  --muted: #6b7280;
+  --accent: #2f6fed;
+  --warn: #c2410c;
+  --border: #e5e1da;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.15rem; margin: 0; }
+h2 { font-size: 1.25rem; margin: 0 0 4px; padding-right: 32px; }
+h3 { font-size: 0.95rem; margin: 18px 0 6px; }
+
+.app { display: grid; grid-template-rows: auto auto 42vh 1fr; min-height: 100dvh; }
+.header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
+.banner { margin: 0; padding: 8px 16px; background: #fff4e5; color: var(--warn); font-size: 0.85rem; }
+.map { height: 100%; width: 100%; z-index: 0; }
+.panel { padding: 12px 16px 96px; overflow-y: auto; }
+
+@media (min-width: 900px) {
+  .app { grid-template-columns: 420px 1fr; grid-template-rows: auto auto 1fr; height: 100dvh; }
+  .header, .banner { grid-column: 1 / -1; }
+  .panel { grid-row: 3; grid-column: 1; border-right: 1px solid var(--border); }
+  .map { grid-row: 3; grid-column: 2; }
+}
+
+.muted { color: var(--muted); font-size: 0.9rem; }
+.warn { color: var(--warn); font-size: 0.9rem; }
+.empty { color: var(--muted); text-align: center; padding: 24px 0; }
+
+.filters { display: grid; gap: 8px; margin-bottom: 12px; }
+.filters__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+input, select, textarea { font: inherit; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); width: 100%; }
+
+.list, .reviews { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.card { all: unset; box-sizing: border-box; display: grid; gap: 4px; width: 100%; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.card:hover, .card:focus-visible { border-color: var(--accent); }
+.card__top { display: flex; justify-content: space-between; gap: 8px; }
+.stars { color: #f59e0b; letter-spacing: 1px; }
+.stars--big { font-size: 1.4rem; }
+
+.detail { position: relative; }
+.detail__close { position: absolute; right: 0; top: 0; border: none; background: none; font-size: 1.2rem; cursor: pointer; }
+.summary { display: grid; gap: 2px; margin: 10px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 4px 10px; border-radius: 999px; background: #e8f0fe; font-size: 0.85rem; }
+.chip--off { background: #f1f1f1; color: var(--muted); }
+.notes { background: var(--card); border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 6px; }
+.reviews li { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.reviews p { margin: 6px 0 0; }
+
+.form { display: grid; gap: 10px; }
+fieldset { border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 4px; }
+.check { display: flex; gap: 8px; align-items: center; }
+.check input { width: auto; }
+.rate { display: flex; gap: 4px; }
+.rate button { font-size: 1.8rem; border: none; background: none; color: #d1d5db; cursor: pointer; padding: 0 2px; }
+.rate button.on { color: #f59e0b; }
+
+.button { display: inline-block; text-align: center; text-decoration: none; padding: 12px 16px; margin-top: 12px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.form .button { margin-top: 0; }
+.button:disabled { background: #9ca3af; cursor: not-allowed; }
+.link { border: none; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.fab { position: fixed; right: 20px; bottom: 20px; width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: pointer; z-index: 1000; }
+
+.pin { width: 34px; height: 34px; display: grid; place-items: center; font-size: 18px; background: #fff; border: 2px solid var(--accent); border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.pin--selected { background: var(--accent); transform: scale(1.2); }

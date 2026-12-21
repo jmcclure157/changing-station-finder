@@ -1,0 +1,117 @@
+import { useState } from 'react'
+import type { StationView } from '../lib/filter'
+import { formatDistance } from '../lib/geo'
+import { stars } from '../lib/ratings'
+import { LOCATION_LABELS, PLACE_LABELS, type Review } from '../types'
+
+interface Props {
+  view: StationView
+  reviews: Review[]
+  onClose: () => void
+  onAddReview: (r: { cleanliness: number; working: boolean; comment: string }) => Promise<void>
+}
+
+const AMENITY_LABELS = { liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash', sink: 'Sink nearby' }
+
+export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
+  const { station, rating, distance } = view
+  const [cleanliness, setCleanliness] = useState(0)
+  const [working, setWorking] = useState(true)
+  const [comment, setComment] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lng}`
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (cleanliness === 0) return
+    setSaving(true)
+    await onAddReview({ cleanliness, working, comment: comment.trim() })
+    setSaving(false)
+    setCleanliness(0)
+    setComment('')
+    setWorking(true)
+  }
+
+  const sorted = [...reviews].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+  return (
+    <section className="detail" aria-label={station.name}>
+      <button className="detail__close" onClick={onClose} aria-label="Close">✕</button>
+      <h2>{station.name}</h2>
+      <p className="muted">
+        {PLACE_LABELS[station.placeType]} · {station.address}
+        {distance !== null && ` · ${formatDistance(distance)} away`}
+      </p>
+
+      <div className="summary">
+        {rating.average !== null ? (
+          <>
+            <span className="stars stars--big">{stars(rating.average)}</span>
+            <span>{rating.average} cleanliness from {rating.count} review{rating.count === 1 ? '' : 's'}</span>
+            {rating.workingRate !== null && rating.workingRate < 1 && (
+              <span className="warn">⚠ {Math.round((1 - rating.workingRate) * 100)}% of visits found it broken or missing</span>
+            )}
+          </>
+        ) : (
+          <span className="muted">No reviews yet. Be the first!</span>
+        )}
+      </div>
+
+      <h3>Where it is</h3>
+      <div className="chips">
+        {station.locations.map((l) => <span key={l} className="chip">{LOCATION_LABELS[l]}</span>)}
+      </div>
+
+      <h3>Stocked with</h3>
+      <div className="chips">
+        {(Object.keys(AMENITY_LABELS) as (keyof typeof AMENITY_LABELS)[]).map((k) => (
+          <span key={k} className={`chip ${station.amenities[k] ? '' : 'chip--off'}`}>
+            {station.amenities[k] ? '✓' : '✗'} {AMENITY_LABELS[k]}
+          </span>
+        ))}
+      </div>
+      {station.notes && <p className="notes">{station.notes}</p>}
+
+      <a className="button" href={directions} target="_blank" rel="noreferrer">Get directions</a>
+
+      <h3>Leave a review</h3>
+      <form className="form" onSubmit={submit}>
+        <div className="rate" role="radiogroup" aria-label="Cleanliness">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              type="button"
+              key={n}
+              role="radio"
+              aria-checked={cleanliness === n}
+              aria-label={`${n} star${n === 1 ? '' : 's'}`}
+              className={n <= cleanliness ? 'on' : ''}
+              onClick={() => setCleanliness(n)}
+            >★</button>
+          ))}
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} />
+          The table was there and working
+        </label>
+        <textarea placeholder="How was it? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
+        <button className="button" type="submit" disabled={cleanliness === 0 || saving}>
+          {cleanliness === 0 ? 'Tap a star rating' : 'Post review'}
+        </button>
+      </form>
+
+      <h3>Reviews</h3>
+      {sorted.length === 0 && <p className="muted">Nothing yet.</p>}
+      <ul className="reviews">
+        {sorted.map((r) => (
+          <li key={r.id}>
+            <span className="stars">{stars(r.cleanliness)}</span>
+            {!r.working && <span className="warn"> · table broken/missing</span>}
+            <span className="muted"> · {new Date(r.createdAt).toLocaleDateString()}</span>
+            {r.comment && <p>{r.comment}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

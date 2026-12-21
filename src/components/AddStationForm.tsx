@@ -1,0 +1,68 @@
+import { useState } from 'react'
+import { LOCATION_LABELS, PLACE_LABELS, type Amenities, type LatLng, type PlaceType, type RestroomLocation, type Station } from '../types'
+
+interface Props {
+  picked: LatLng | null
+  onCancel: () => void
+  onSave: (s: Omit<Station, 'id' | 'createdAt'>) => Promise<void>
+}
+
+export function AddStationForm({ picked, onCancel, onSave }: Props) {
+  const [name, setName] = useState('')
+  const [address, setAddress] = useState('')
+  const [placeType, setPlaceType] = useState<PlaceType>('restaurant')
+  const [locations, setLocations] = useState<RestroomLocation[]>([])
+  const [amenities, setAmenities] = useState<Amenities>({ liners: false, wipes: false, trash: true, sink: true })
+  const [notes, setNotes] = useState('')
+
+  const toggleLocation = (l: RestroomLocation) =>
+    setLocations((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
+
+  const ready = name.trim() && picked && locations.length > 0
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ready || !picked) return
+    await onSave({
+      name: name.trim(), address: address.trim(), placeType, locations, amenities,
+      notes: notes.trim() || undefined, lat: picked.lat, lng: picked.lng,
+    })
+  }
+
+  return (
+    <section className="detail" aria-label="Add a changing station">
+      <button className="detail__close" onClick={onCancel} aria-label="Close">✕</button>
+      <h2>Add a changing station</h2>
+      <p className={picked ? 'muted' : 'warn'}>
+        {picked ? '📍 Location set. Tap the map again to move it.' : 'Tap the map where the place is.'}
+      </p>
+      <form className="form" onSubmit={submit}>
+        <input placeholder="Place name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <select aria-label="Place type" value={placeType} onChange={(e) => setPlaceType(e.target.value as PlaceType)}>
+          {Object.entries(PLACE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <fieldset>
+          <legend>Which restroom?</legend>
+          {(Object.keys(LOCATION_LABELS) as RestroomLocation[]).map((l) => (
+            <label key={l} className="check">
+              <input type="checkbox" checked={locations.includes(l)} onChange={() => toggleLocation(l)} />
+              {LOCATION_LABELS[l]}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend>What's there?</legend>
+          {(['liners', 'wipes', 'trash', 'sink'] as const).map((k) => (
+            <label key={k} className="check">
+              <input type="checkbox" checked={amenities[k]} onChange={(e) => setAmenities({ ...amenities, [k]: e.target.checked })} />
+              {{ liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash', sink: 'Sink nearby' }[k]}
+            </label>
+          ))}
+        </fieldset>
+        <textarea placeholder="Tips (e.g. ask staff for the key)" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+        <button className="button" type="submit" disabled={!ready}>Save station</button>
+      </form>
+    </section>
+  )
+}

@@ -1,0 +1,51 @@
+import type { LatLng, PlaceType, RestroomLocation, Review, Station } from '../types'
+import { distanceMiles } from './geo'
+import { summarize, type RatingSummary } from './ratings'
+
+export interface Filters {
+  query: string
+  placeType: PlaceType | 'any'
+  location: RestroomLocation | 'any'
+  minRating: number
+}
+
+export const DEFAULT_FILTERS: Filters = { query: '', placeType: 'any', location: 'any', minRating: 0 }
+
+export interface StationView {
+  station: Station
+  rating: RatingSummary
+  distance: number | null
+}
+
+/** Attach ratings and distance, apply filters, and sort nearest first (or by name with no location). */
+export function buildViews(
+  stations: Station[],
+  reviews: Review[],
+  filters: Filters,
+  origin: LatLng | null,
+): StationView[] {
+  const byStation = new Map<string, Review[]>()
+  for (const r of reviews) {
+    byStation.set(r.stationId, [...(byStation.get(r.stationId) ?? []), r])
+  }
+  const q = filters.query.trim().toLowerCase()
+
+  return stations
+    .map((station) => ({
+      station,
+      rating: summarize(byStation.get(station.id) ?? []),
+      distance: origin ? distanceMiles(origin, station) : null,
+    }))
+    .filter(({ station, rating }) => {
+      if (q && !`${station.name} ${station.address}`.toLowerCase().includes(q)) return false
+      if (filters.placeType !== 'any' && station.placeType !== filters.placeType) return false
+      if (filters.location !== 'any' && !station.locations.includes(filters.location)) return false
+      if (filters.minRating > 0 && (rating.average ?? 0) < filters.minRating) return false
+      return true
+    })
+    .sort((a, b) =>
+      a.distance !== null && b.distance !== null
+        ? a.distance - b.distance
+        : a.station.name.localeCompare(b.station.name),
+    )
+}
