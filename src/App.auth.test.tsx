@@ -8,7 +8,7 @@ const lookupZip = vi.fn().mockResolvedValue({ lat: 32.83, lng: -96.8 })
 const loadNearby = vi.fn().mockResolvedValue([])
 
 const renderApp = (auth: ReturnType<typeof fakeAuth>) =>
-  render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} lookupZip={lookupZip} auth={auth} />)
+  render(<App store={new LocalStore(localStorage)} loadNearby={loadNearby} lookupZip={lookupZip} auth={auth} searchPlaces={vi.fn().mockResolvedValue([])} />)
 
 const fill = (label: RegExp | string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 

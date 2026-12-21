@@ -12,7 +12,7 @@ export function FilterBar({ filters, onChange }: Props) {
     <div className="filters">
       <input
         type="search"
-        placeholder="Search a restaurant or place…"
+        placeholder="Search a restaurant or store…"
         aria-label="Search"
         value={filters.query}
         onChange={(e) => set('query', e.target.value)}

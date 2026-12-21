@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AddStationForm } from './components/AddStationForm'
+import { AddStationForm, type StationDraft } from './components/AddStationForm'
 import { FilterBar } from './components/FilterBar'
+import { FoundPlace } from './components/FoundPlace'
+import { PlaceSearch, type PlaceSearchFn } from './components/PlaceSearch'
 import { MapView } from './components/MapView'
 import { Settings } from './components/Settings'
 import { StationDetail } from './components/StationDetail'
@@ -8,6 +10,7 @@ import { StationList } from './components/StationList'
 import { Welcome } from './components/Welcome'
 import { KNOWN_STATIONS } from './data/known'
 import { fetchOsmStations, mergeStations } from './data/osm'
+import { searchPlaces as photonSearch, type PlaceResult } from './data/search'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
 import { NoAuth, type AuthService, type AuthUser } from './lib/auth'
@@ -28,9 +31,19 @@ interface Props {
   loadNearby?: (center: LatLng) => Promise<Station[]>
   lookupZip?: ZipLookup
   auth?: AuthService
+  searchPlaces?: PlaceSearchFn
 }
 
-export default function App({ store, loadNearby = fetchOsmStations, lookupZip = defaultLookupZip, auth = NoAuth }: Props) {
+const defaultSearch: PlaceSearchFn = (q, near, signal) => photonSearch(q, near, fetch, signal)
+
+/** Same place if it's the same OpenStreetMap entry, or within ~50 m with the same first word in its name. */
+function sameAs(s: Station, p: PlaceResult): boolean {
+  if (s.id === p.id) return true
+  const word = (n: string) => n.toLowerCase().replace(/[^a-z0-9 ]/g, '').split(' ')[0]
+  return distanceMiles(s, p) < 0.03 && word(s.name) === word(p.name)
+}
+
+export default function App({ store, loadNearby = fetchOsmStations, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch }: Props) {
   const [user, setUserAccount] = useState<AuthUser | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedProfile] = useState(loadProfile)
@@ -54,6 +67,8 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [picked, setPicked] = useState<LatLng | null>(null)
+  const [found, setFound] = useState<PlaceResult | null>(null)
+  const [draft, setDraft] = useState<StationDraft | undefined>(undefined)
   const [locError, setLocError] = useState<string | null>(null)
   const lookupId = useRef(0)
 
@@ -172,15 +187,41 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   function openAccount() {
     setAdding(false)
     setSelectedId(null)
+    setFound(null)
     setSettingsOpen(true)
   }
 
   function select(id: string) {
     setAdding(false)
     setSettingsOpen(false)
+    setFound(null)
     setSelectedId(id)
     const s = stations.find((x) => x.id === id)
     if (s) setCenter({ lat: s.lat, lng: s.lng })
+  }
+
+  function chooseFound(p: PlaceResult) {
+    const match = stations.find((s) => sameAs(s, p))
+    if (match) {
+      select(match.id)
+      return
+    }
+    setAdding(false)
+    setSettingsOpen(false)
+    setSelectedId(null)
+    setFound(p)
+    setCenter({ lat: p.lat, lng: p.lng })
+  }
+
+  function addFound(p: PlaceResult) {
+    if (needsAccount) {
+      openAccount()
+      return
+    }
+    setDraft({ name: p.name, address: p.address, placeType: p.placeType })
+    setPicked({ lat: p.lat, lng: p.lng })
+    setFound(null)
+    setAdding(true)
   }
 
   if (welcoming) {
@@ -240,7 +281,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
           views={views}
           selectedId={selectedId}
           onSelect={select}
-          picked={adding ? picked : null}
+          picked={adding ? picked : found}
           onPick={adding ? setPicked : undefined}
           onMove={setMapCenter}
         />
@@ -261,7 +302,9 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
           />
         ) : adding ? (
           <AddStationForm
+            key={draft?.name ?? 'new'}
             picked={picked}
+            initial={draft}
             onCancel={() => setAdding(false)}
             onSave={async (input) => {
               const s = await store.addStation(input)
@@ -270,6 +313,8 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
               setSelectedId(s.id)
             }}
           />
+        ) : found ? (
+          <FoundPlace place={found} needsAccount={needsAccount} onAdd={() => addFound(found)} onClose={() => setFound(null)} />
         ) : selected ? (
           <StationDetail
             view={selected}
@@ -293,6 +338,13 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
               </p>
             )}
             <StationList views={views} onSelect={select} />
+            <PlaceSearch
+              query={filters.query}
+              near={here ?? mapCenter}
+              search={searchPlaces}
+              hide={(p) => stations.some((s) => sameAs(s, p))}
+              onChoose={chooseFound}
+            />
           </>
         )}
       </main>
@@ -305,6 +357,8 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             if (needsAccount) return openAccount()
             setSelectedId(null)
             setSettingsOpen(false)
+            setFound(null)
+            setDraft(undefined)
             setPicked(here)
             setAdding(true)
           }}

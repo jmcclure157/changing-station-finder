@@ -145,3 +145,12 @@ legend { font-weight: 800; padding: 0 6px; }
 .banner--error { background: #ffe1da; color: var(--warn); }
 .account { margin-bottom: 8px; }
 .account__row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: var(--line); border-radius: 18px; background: #fff; }
+
+/* Business search */
+.search { margin: 18px 0 0; }
+.search__title { font-size: 1.05rem; margin: 0 0 8px; }
+.search__results { list-style: none; margin: 0; padding: 0; border: var(--line); border-radius: 18px; background: #fff; overflow: hidden; box-shadow: var(--pop); }
+.search__results li + li { border-top: 2px solid var(--teal-soft); }
+.search__results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 14px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.search__results button:hover, .search__results button:focus-visible { background: var(--bg); }
+.search__results span { font-size: .85rem; color: var(--teal); }
