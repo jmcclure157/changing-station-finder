@@ -2,45 +2,49 @@ import type { Profile } from './profile'
 
 export interface AuthUser {
   id: string
-  email: string
+  /** Null for accounts made without an email (the default). */
+  email: string | null
+  /** True until the parent adds an email. The account only lives on this device. */
+  anonymous: boolean
 }
 
-export interface SignUpInput {
-  email: string
-  password: string
-  profile: Profile
-}
-
-/** Accounts. The app also runs without one (NoAuth) using browser storage only. */
+/**
+ * Accounts. Parents never have to give an email: an account is made quietly on
+ * their device the first time they need one. They can add an email later
+ * (no password, just a link) to keep it across phones. The app also runs with
+ * no accounts at all (NoAuth), using browser storage only.
+ */
 export interface AuthService {
   readonly enabled: boolean
   currentUser(): Promise<AuthUser | null>
   /** Calls back on sign-in / sign-out. Returns an unsubscribe function. */
   onChange(cb: (user: AuthUser | null) => void): () => void
-  /** needsConfirmation: true when the user must click the link in their email first. */
-  signUp(input: SignUpInput): Promise<{ needsConfirmation: boolean }>
-  signIn(email: string, password: string): Promise<void>
+  /** Make an account for this device with no email. */
+  startAnonymous(profile: Profile): Promise<AuthUser>
+  /** Attach an email to this device's account; they confirm with a link we email them. */
+  addEmail(email: string): Promise<void>
+  /** Email a sign-in link for an account that already has an email. */
+  sendSignInLink(email: string): Promise<void>
   signOut(): Promise<void>
   loadProfile(user: AuthUser): Promise<Profile | null>
   saveProfile(user: AuthUser, profile: Profile): Promise<void>
+}
+
+const off = async () => {
+  throw new Error('Accounts are not set up in this build.')
 }
 
 export const NoAuth: AuthService = {
   enabled: false,
   currentUser: async () => null,
   onChange: () => () => {},
-  signUp: async () => {
-    throw new Error('Accounts are not set up in this build.')
-  },
-  signIn: async () => {
-    throw new Error('Accounts are not set up in this build.')
-  },
+  startAnonymous: off,
+  addEmail: off,
+  sendSignInLink: off,
   signOut: async () => {},
   loadProfile: async () => null,
   saveProfile: async () => {},
 }
-
-export const MIN_PASSWORD_LENGTH = 8
 
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())

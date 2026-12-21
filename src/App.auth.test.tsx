@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { LocalStore } from './data/store'
@@ -12,68 +12,77 @@ const renderApp = (auth: ReturnType<typeof fakeAuth>) =>
 
 const fill = (label: RegExp | string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
+async function review() {
+  fireEvent.click(await screen.findByText('Taverna'))
+  fireEvent.click(screen.getByRole('radio', { name: 'Baby friendliness: 4 diapers' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Cleanliness: 5 diapers' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Post review' }))
+}
+
 describe('App with accounts', () => {
   beforeEach(() => localStorage.clear())
 
-  it('signs up with email, password, child name and zip', async () => {
+  it('starts with just a name and zip, no email or password', async () => {
     const auth = fakeAuth()
     renderApp(auth)
-    fill('Email', 'parent@example.com')
-    fill(/^Password/, 'supersecret')
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Password/)).not.toBeInTheDocument()
     fill("Your little one's name", 'Rocky')
     fill(/Home zip code/, '75205')
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
     expect(await screen.findByRole('heading', { name: 'Where can I change Rocky?' })).toBeInTheDocument()
-    expect(auth.signUp).toHaveBeenCalledWith(expect.objectContaining({
-      email: 'parent@example.com',
-      profile: { childName: 'Rocky', zip: '75205', zipCenter: { lat: 32.83, lng: -96.8 } },
-    }))
+    // No account until they add something.
+    expect(auth.startAnonymous).not.toHaveBeenCalled()
   })
 
-  it('asks new users to confirm their email when required', async () => {
-    renderApp(fakeAuth({ confirmEmail: true }))
-    fill('Email', 'parent@example.com')
-    fill(/^Password/, 'supersecret')
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
-  })
-
-  it('checks email and password before sending', async () => {
+  it('quietly makes an account the first time a parent reviews', async () => {
     const auth = fakeAuth()
     renderApp(auth)
-    fill('Email', 'not-an-email')
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('valid email')
-    fill('Email', 'parent@example.com')
-    fill(/^Password/, 'short')
-    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('at least 8')
-    expect(auth.signUp).not.toHaveBeenCalled()
+    fill("Your little one's name", 'Rocky')
+    fireEvent.click(screen.getByRole('button', { name: "Let's go" }))
+    await review()
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('csf.reviews.v1') ?? '[]')).toHaveLength(1))
+    expect(auth.startAnonymous).toHaveBeenCalledTimes(1)
+    expect(auth.startAnonymous).toHaveBeenCalledWith(expect.objectContaining({ childName: 'Rocky' }))
+    expect(screen.queryByRole('button', { name: /Sign in to review/ })).not.toBeInTheDocument()
   })
 
-  it('signs in and loads the profile from the account', async () => {
-    renderApp(fakeAuth({ profile: { childName: 'Rocky', zip: '75205' } }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Sign in' }))
-    fill('Email', 'parent@example.com')
-    fill(/^Password/, 'wrong')
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('don’t match')
-    fill(/^Password/, 'correct-horse')
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  it('shows an error instead of saving when an account can’t be made', async () => {
+    renderApp(fakeAuth({ failAnonymous: true }))
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }))
+    await review()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('csf.reviews.v1') ?? '[]')).toHaveLength(0)
+  })
+
+  it('lets a parent optionally add an email in Settings', async () => {
+    const auth = fakeAuth({ user: { id: 'anon1', email: null, anonymous: true }, profile: { childName: 'Rocky', zip: '' } })
+    renderApp(auth)
     expect(await screen.findByRole('heading', { name: 'Where can I change Rocky?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fill('Email', 'taken@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Save my account' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('already has an account')
+    fill('Email', 'parent@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Save my account' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('parent@example.com')
+    expect(auth.addEmail).toHaveBeenCalledWith('parent@example.com')
   })
 
-  it('asks browsers to sign in before reviewing', async () => {
-    renderApp(fakeAuth())
-    fireEvent.click(screen.getByRole('button', { name: 'Just browse for now' }))
-    fireEvent.click(await screen.findByText('Taverna'))
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to review' }))
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Sign in' })).toHaveAttribute('aria-selected', 'true')
+  it('signs back in with an emailed link, no password', async () => {
+    const auth = fakeAuth()
+    renderApp(auth)
+    fireEvent.click(screen.getByRole('button', { name: /Sign in with email/ }))
+    fill('Email', 'nobody@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t find an account')
+    fill('Email', 'parent@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('parent@example.com')
   })
 
-  it('shows the signed-in account in Settings and saves profile changes to it', async () => {
-    const auth = fakeAuth({ user: { id: 'u1', email: 'parent@example.com' }, profile: { childName: 'Rocky', zip: '' } })
+  it('shows a saved account in Settings and saves profile changes to it', async () => {
+    const auth = fakeAuth({ user: { id: 'u1', email: 'parent@example.com', anonymous: false }, profile: { childName: 'Rocky', zip: '' } })
     renderApp(auth)
     expect(await screen.findByRole('heading', { name: 'Where can I change Rocky?' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
@@ -81,6 +90,6 @@ describe('App with accounts', () => {
     fill("Your little one's name", 'Rocky Jr')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('heading', { name: 'Where can I change Rocky Jr?' })).toBeInTheDocument()
-    expect(auth.saveProfile).toHaveBeenCalledWith({ id: 'u1', email: 'parent@example.com' }, expect.objectContaining({ childName: 'Rocky Jr' }))
+    expect(auth.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), expect.objectContaining({ childName: 'Rocky Jr' }))
   })
 })

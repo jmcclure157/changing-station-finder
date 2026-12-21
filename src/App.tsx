@@ -182,14 +182,16 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   const selected = views.find((v) => v.station.id === selectedId) ?? null
   const movedAway = lastLookup !== null && distanceMiles(lastLookup, mapCenter) > RESEARCH_DISTANCE_MILES
 
-  // With accounts switched on, adding places and reviews needs a signed-in parent.
-  const needsAccount = auth.enabled && !user
-  function openAccount() {
-    setAdding(false)
-    setSelectedId(null)
-    setFound(null)
-    setSettingsOpen(true)
-  }
+  // With accounts on, adding places and reviews needs an account. Parents never have to sign up:
+  // the first time they add something we quietly make an account for this device (no email).
+  const ensureAccount = useCallback(async () => {
+    if (!auth.enabled || user) return
+    try {
+      setUserAccount(await auth.startAnonymous(profile))
+    } catch {
+      throw new Error('Couldn’t save right now. Check your connection and try again.')
+    }
+  }, [auth, user, profile])
 
   function select(id: string) {
     setAdding(false)
@@ -214,10 +216,6 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
   }
 
   function addFound(p: PlaceResult) {
-    if (needsAccount) {
-      openAccount()
-      return
-    }
     setDraft({ name: p.name, address: p.address, placeType: p.placeType })
     setPicked({ lat: p.lat, lng: p.lng })
     setFound(null)
@@ -229,7 +227,6 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
       <Welcome
         auth={auth}
         lookupZip={lookupZip}
-        onSignedIn={() => setWelcoming(false)}
         onDone={(p) => {
           saveProfile(p)
           setProfile(p)
@@ -307,6 +304,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             initial={draft}
             onCancel={() => setAdding(false)}
             onSave={async (input) => {
+              await ensureAccount()
               const s = await store.addStation(input)
               await reload()
               setAdding(false)
@@ -314,17 +312,17 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             }}
           />
         ) : found ? (
-          <FoundPlace place={found} needsAccount={needsAccount} onAdd={() => addFound(found)} onClose={() => setFound(null)} />
+          <FoundPlace place={found} onAdd={() => addFound(found)} onClose={() => setFound(null)} />
         ) : selected ? (
           <StationDetail
             view={selected}
             reviews={reviews.filter((r) => r.stationId === selected.station.id)}
             onClose={() => setSelectedId(null)}
             onAddReview={async (r) => {
+              await ensureAccount()
               await store.addReview({ ...r, stationId: selected.station.id })
               await reload()
             }}
-            onNeedAccount={needsAccount ? openAccount : undefined}
           />
         ) : (
           <>
@@ -354,7 +352,6 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
           className="fab"
           aria-label="Add a place"
           onClick={() => {
-            if (needsAccount) return openAccount()
             setSelectedId(null)
             setSettingsOpen(false)
             setFound(null)

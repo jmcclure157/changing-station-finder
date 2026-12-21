@@ -4,7 +4,7 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 
 ## What it does
 
-- **Accounts**: sign up with email and password plus your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). Anyone can browse; adding places and reviews needs an account. Change details or sign out with the gear icon.
+- **Accounts, no email needed**: first visit asks only for your kid's name and home zip code ("Where can I change Rocky?", and the map starts at your zip when location is off). The first time you add a place or review, an account is made quietly for your phone (Supabase anonymous sign-in). In Settings you can optionally add an email (no password, just a link) to keep the account across phones, and sign back in later with an emailed link.
 - **Real nearby stations**: loads places tagged with a baby changing table in [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Key:changing_table) around you (free Overpass API, no key). If the main server is busy it tries backup servers, and it remembers the last results for each area so the map still fills in when every server is down. Drag the map and tap **Search this area** to look elsewhere.
 - **Business search**: type a restaurant or store name in the search box. Places already in the app are filtered in the list; below it, **More places** shows matching businesses from [Photon](https://photon.komoot.io) (free OpenStreetMap search, no key). Tap one to add what you know about it, already filled in.
 - **Map**: smooth vector map from [OpenFreeMap](https://openfreemap.org) (free, no key), drawn with MapLibre and recolored to match the app in `src/lib/mapStyle.ts`. Browsers without WebGL fall back to plain OpenStreetMap tiles.
@@ -20,7 +20,9 @@ Accounts, profiles, parent-added places and reviews live in a Supabase project (
 
 To run fully offline with browser storage instead (no accounts), start with `VITE_SUPABASE_URL= VITE_SUPABASE_PUBLISHABLE_KEY= npm run dev`.
 
-**Supabase dashboard settings** (Authentication → URL Configuration): Site URL `https://jmcclure157.github.io/changing-station-finder/`, plus `http://localhost:5173/**` under Redirect URLs for local development, so email confirmation links come back to the app.
+**Supabase dashboard settings:**
+- Authentication → Sign In / Providers: turn on **Allow anonymous sign-ins** and **Allow manual linking** (lets a parent add an email to their phone's account later).
+- Authentication → URL Configuration: Site URL `https://jmcclure157.github.io/changing-station-finder/`, plus `http://localhost:5173/**` under Redirect URLs for local development, so emailed links come back to the app.
 
 ### Adding a known place
 

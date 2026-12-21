@@ -10,12 +10,11 @@ interface Props {
   onClose: () => void
   onAddReview: (r: { cleanliness: number; friendliness: number; working: boolean; comment: string }) => Promise<void>
   /** Set when the visitor must sign in before reviewing. */
-  onNeedAccount?: () => void
 }
 
 const AMENITY_LABELS = { liners: 'Liners', wipes: 'Wipes', trash: 'Diaper trash', sink: 'Sink nearby' }
 
-export function StationDetail({ view, reviews, onClose, onAddReview, onNeedAccount }: Props) {
+export function StationDetail({ view, reviews, onClose, onAddReview }: Props) {
   const { station, rating, distance } = view
   const [cleanliness, setCleanliness] = useState(0)
   const [friendliness, setFriendliness] = useState(0)
@@ -129,12 +128,6 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onNeedAccou
       <a className="button" href={directions} target="_blank" rel="noreferrer">Get directions</a>
 
       <h3>Leave a review</h3>
-      {onNeedAccount ? (
-        <div className="notes">
-          <p style={{ margin: '0 0 8px' }}>Sign in or create a free account to rate this place in diapers.</p>
-          <button type="button" className="button" onClick={onNeedAccount}>Sign in to review</button>
-        </div>
-      ) : (
       <form className="form" onSubmit={submit}>
         <DiaperPicker label="Baby friendliness" value={friendliness} onChange={setFriendliness} />
         <p className="hint">High chairs, room for a stroller, welcoming staff.</p>
@@ -150,7 +143,6 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onNeedAccou
         </button>
         {error && <p className="warn" role="alert">{error}</p>}
       </form>
-      )}
 
       <h3>Reviews</h3>
       {sorted.length === 0 && <p className="muted">Nothing yet.</p>}
