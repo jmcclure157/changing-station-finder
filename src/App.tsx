@@ -288,7 +288,7 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
             {osmStatus === 'loading' && <p className="status">Looking up changing tables nearby…</p>}
             {osmStatus === 'error' && (
               <p className="status status--error">
-                Couldn't reach OpenStreetMap, so only saved places are shown.{' '}
+                OpenStreetMap’s free servers are busy right now, so only saved places are shown.{' '}
                 <button className="link" onClick={() => void lookup(lastLookup ?? mapCenter)}>Try again</button>
               </p>
             )}

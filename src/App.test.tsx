@@ -85,7 +85,7 @@ describe('App', () => {
 
   it('still works when OpenStreetMap is unreachable', async () => {
     renderApp(vi.fn().mockRejectedValue(new Error('offline')))
-    expect(await screen.findByText(/Couldn't reach OpenStreetMap/)).toBeInTheDocument()
+    expect(await screen.findByText(/OpenStreetMap’s free servers are busy/)).toBeInTheDocument()
     expect(screen.getByText('Taverna')).toBeInTheDocument()
   })
 })
