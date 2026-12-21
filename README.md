@@ -13,6 +13,21 @@ A mobile-friendly web app that helps parents find a clean baby changing station 
 - **Station pages**: baby friendliness and cleanliness in diapers, a warning if visitors found the table broken, what's stocked, tips, where the info came from, and directions.
 - **Diaper ratings**: each review rates the place's **baby friendliness** (high chairs, room for a stroller, welcoming staff) and the changing table's **cleanliness**, each from 1 to 5 diapers, plus "was it working?" and an optional comment.
 - **Add a place**: tap **+**, tap the map where it is, and say whether it has a changing table.
+- **Install it like an app**: changy. can live on your home screen and opens even with no signal (see below).
+- **Send feedback**: Settings → **Send feedback**. No account needed; an email or phone number is optional.
+
+## Put it on your phone's home screen
+
+No app store needed. Open https://jmcclure157.github.io/changing-station-finder/ and:
+
+- **iPhone / iPad (Safari)**: tap **Share** (the square with an arrow), then **Add to Home Screen**. Settings shows the same steps.
+- **Android (Chrome)** or **desktop Chrome/Edge**: open Settings and tap **Install app**, or use the browser menu → **Install app** / **Add to Home screen**.
+
+It opens full screen with the changy. icon. The app itself is kept on the phone by a small service worker (`pwa/sw.js`, built into `dist/sw.js` by the plugin in `vite.config.ts`), so it opens without signal; map tiles, nearby places and reviews still need a connection and are never cached by it. Page loads always try the network first, so a new deploy shows up on the next visit. The icons in `public/` are drawn by `node pwa/render-icons.cjs` (needs Playwright).
+
+## Reading feedback
+
+Feedback from Settings goes into the `feedback` table in Supabase (`supabase/migrations/20261221192600_feedback.sql`). Anyone can send it, but nobody can read it through the app's API. To read it: Supabase dashboard → **Table editor** → **feedback** (sort by `created_at` to see the newest). Each row has the message, the optional contact, and the page it was sent from. In offline mode (no Supabase) it is saved in the browser under `csf.feedback.v1`.
 
 ## Backend (Supabase)
 
@@ -59,4 +74,3 @@ React 19 + TypeScript + Vite, Leaflet + MapLibre with OpenFreeMap vector tiles (
 
 - Shared backend and accounts so reviews are public
 - Photos with reviews, "last checked" freshness, and reporting broken tables
-- Installable PWA for quick access on the go

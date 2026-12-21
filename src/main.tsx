@@ -24,3 +24,12 @@ createRoot(document.getElementById('root')!).render(
     <App store={store} auth={auth} />
   </StrictMode>,
 )
+
+// Offline app shell and "Add to Home Screen" support. Only in real builds, so local development never gets stuck on old files.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Not fatal: the site still works, just not offline.
+    })
+  })
+}

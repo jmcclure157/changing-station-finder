@@ -3,7 +3,7 @@ import type { AuthService, AuthUser } from '../lib/auth'
 import { cleanName, cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
 import type { Amenities, PlaceType, RestroomLocation, Review, Station } from '../types'
-import type { DataStore } from './store'
+import { cleanFeedback, type DataStore, type FeedbackInput } from './store'
 
 export function makeClient(url: string, key: string): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
@@ -132,6 +132,14 @@ export class SupabaseStore implements DataStore {
       .single()
     if (error) throw error
     return reviewFromRow(data as ReviewRow)
+  }
+
+  /** Anyone can send feedback, signed in or not. Insert only: the API can't read it back (see the feedback migration). */
+  async sendFeedback(input: FeedbackInput): Promise<void> {
+    const { message, contact } = cleanFeedback(input)
+    const page = window.location.pathname.slice(0, 200)
+    const { error } = await this.db.from('feedback').insert({ message, contact, page })
+    if (error) throw error
   }
 }
 

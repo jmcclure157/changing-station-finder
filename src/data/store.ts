@@ -11,10 +11,32 @@ export interface DataStore {
   addStation(input: Omit<Station, 'id' | 'createdAt' | 'source'>): Promise<Station>
   listReviews(): Promise<Review[]>
   addReview(input: Omit<Review, 'id' | 'createdAt'>): Promise<Review>
+  /** Feedback about the app itself, from Settings. Works without an account. */
+  sendFeedback(input: FeedbackInput): Promise<void>
+}
+
+export interface FeedbackInput {
+  message: string
+  /** Optional email or phone so we can reply. */
+  contact?: string
+}
+
+export const FEEDBACK_MAX = 2000
+export const CONTACT_MAX = 200
+
+/** Trims and checks feedback before it's stored or sent. */
+export function cleanFeedback(input: FeedbackInput): { message: string; contact: string | null } {
+  const message = input.message.trim()
+  const contact = input.contact?.trim() || null
+  if (!message) throw new Error('Please write a little feedback first.')
+  if (message.length > FEEDBACK_MAX) throw new Error(`Feedback can be up to ${FEEDBACK_MAX} characters.`)
+  if (contact && contact.length > CONTACT_MAX) throw new Error(`Contact info can be up to ${CONTACT_MAX} characters.`)
+  return { message, contact }
 }
 
 const STATIONS_KEY = 'csf.stations.v1'
 const REVIEWS_KEY = 'csf.reviews.v1'
+const FEEDBACK_KEY = 'csf.feedback.v1'
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)
@@ -73,5 +95,10 @@ export class LocalStore implements DataStore {
     const review: Review = { ...input, id: newId(), createdAt: new Date().toISOString() }
     this.write(REVIEWS_KEY, [...this.read<Review>(REVIEWS_KEY), review])
     return review
+  }
+
+  async sendFeedback(input: FeedbackInput): Promise<void> {
+    const entry = { ...cleanFeedback(input), id: newId(), createdAt: new Date().toISOString() }
+    this.write(FEEDBACK_KEY, [...this.read(FEEDBACK_KEY), entry])
   }
 }
