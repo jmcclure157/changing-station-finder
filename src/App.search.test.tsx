@@ -38,7 +38,7 @@ describe('Business search', () => {
     expect(screen.getByText(/No parent has said yet/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add what you know' }))
-    expect(screen.getByPlaceholderText('Place name')).toHaveValue('Corner Bistro')
+    expect(screen.getByLabelText('Place name')).toHaveValue('Corner Bistro')
     expect(screen.getByPlaceholderText('Address (optional)')).toHaveValue('1 Elm St, Dallas')
     expect(screen.getByText(/Location set/)).toBeInTheDocument()
 

@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { PlaceResult } from '../data/search'
+import { distanceMiles } from '../lib/geo'
+import type { PlaceSearchFn } from './PlaceSearch'
 import { LOCATION_LABELS, PLACE_LABELS, type Amenities, type LatLng, type PlaceType, type RestroomLocation, type Station } from '../types'
 
 /** Details to start with, e.g. from a business found by search. */
@@ -11,11 +14,29 @@ export interface StationDraft {
 interface Props {
   picked: LatLng | null
   initial?: StationDraft
+  /** Where to look for matching businesses (the parent's location, or the map center). */
+  near?: LatLng
+  /** Business search; when given, typing a name suggests nearby matches with their addresses. */
+  search?: PlaceSearchFn
+  /** A suggestion was chosen: put the pin on it. */
+  onPickPlace?: (at: LatLng) => void
   onCancel: () => void
   onSave: (s: Omit<Station, 'id' | 'createdAt' | 'source'>) => Promise<void>
 }
 
-export function AddStationForm({ picked, initial, onCancel, onSave }: Props) {
+const MIN_CHARS = 3
+const DEBOUNCE_MS = 350
+const MAX_SUGGESTIONS = 6
+/** Ignore same-named places too far away to be the one the parent is standing in. */
+const MAX_MILES = 60
+
+type Suggestions = { query: string; results: PlaceResult[] } | null
+
+function milesLabel(mi: number): string {
+  return mi < 10 ? `${mi.toFixed(1)} mi` : `${Math.round(mi)} mi`
+}
+
+export function AddStationForm({ picked, initial, near, search, onPickPlace, onCancel, onSave }: Props) {
   const [name, setName] = useState(initial?.name ?? '')
   const [address, setAddress] = useState(initial?.address ?? '')
   const [placeType, setPlaceType] = useState<PlaceType>(initial?.placeType ?? 'restaurant')
@@ -25,6 +46,46 @@ export function AddStationForm({ picked, initial, onCancel, onSave }: Props) {
   const [hasTable, setHasTable] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Only suggest while the parent is typing a name, not after they chose one.
+  const [typing, setTyping] = useState(false)
+  const [suggestions, setSuggestions] = useState<Suggestions>(null)
+  const q = name.trim()
+
+  useEffect(() => {
+    if (!search || !near || !typing || q.length < MIN_CHARS) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      search(q, near, controller.signal)
+        .then((found) => {
+          const results = found
+            .map((r) => ({ r, d: distanceMiles(near, r) }))
+            .filter((x) => x.d <= MAX_MILES)
+            .sort((a, b) => a.d - b.d)
+            .slice(0, MAX_SUGGESTIONS)
+            .map((x) => x.r)
+          setSuggestions({ query: q, results })
+        })
+        .catch(() => {
+          // Suggestions are a shortcut; typing the details by hand still works.
+        })
+    }, DEBOUNCE_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+    // near is read when the search runs; moving the map shouldn't search again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, typing, search])
+
+  const shown = typing && suggestions && suggestions.query === q ? suggestions.results : []
+
+  function choose(r: PlaceResult) {
+    setName(r.name)
+    setAddress(r.address)
+    setPlaceType(r.placeType)
+    setTyping(false)
+    onPickPlace?.({ lat: r.lat, lng: r.lng })
+  }
 
   const toggleLocation = (l: RestroomLocation) =>
     setLocations((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))
@@ -59,7 +120,30 @@ export function AddStationForm({ picked, initial, onCancel, onSave }: Props) {
         {picked ? 'Location set. Tap the map again to move it.' : 'Tap the map where the place is.'}
       </p>
       <form className="form" onSubmit={submit}>
-        <input placeholder="Place name" value={name} onChange={(e) => setName(e.target.value)} required />
+        <input
+          placeholder="Place name, e.g. Whole Foods"
+          aria-label="Place name"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value)
+            setTyping(true)
+          }}
+          autoComplete="off"
+          required
+        />
+        {shown.length > 0 && (
+          <ul className="suggest" aria-label="Nearby matches">
+            {shown.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => choose(r)}>
+                  <strong>{r.name}</strong>
+                  <span>{r.address || PLACE_LABELS[r.placeType]}</span>
+                  {near && <em>{milesLabel(distanceMiles(near, r))}</em>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
         <select aria-label="Place type" value={placeType} onChange={(e) => setPlaceType(e.target.value as PlaceType)}>
           {Object.entries(PLACE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

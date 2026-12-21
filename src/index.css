@@ -167,3 +167,12 @@ legend { font-weight: 800; padding: 0 6px; }
 /* Settings: install and feedback */
 .install, .feedback { margin-top: 18px; }
 .feedback textarea { resize: vertical; }
+
+/* Add a place: nearby matches under the name box */
+.suggest { list-style: none; margin: -4px 0 0; padding: 0; border: var(--line); border-radius: 18px; background: #fff; overflow: hidden; box-shadow: var(--pop); }
+.suggest li + li { border-top: 2px solid var(--teal-soft); }
+.suggest button { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; width: 100%; padding: 10px 14px; border: 0; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.suggest button:hover, .suggest button:focus-visible { background: var(--bg); }
+.suggest strong { grid-column: 1; }
+.suggest span { grid-column: 1; font-size: .85rem; color: var(--teal); }
+.suggest em { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-style: normal; font-weight: 700; font-size: .85rem; color: var(--teal); }
