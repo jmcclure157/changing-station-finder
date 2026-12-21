@@ -2,8 +2,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AuthService, AuthUser } from '../lib/auth'
 import { cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
-import type { Amenities, PlaceType, RestroomLocation, Review, Station } from '../types'
-import type { DataStore } from './store'
+import type { Amenities, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
+import { checkReport, type DataStore } from './store'
 
 export function makeClient(url: string, key: string): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true } })
@@ -134,13 +134,28 @@ export class SupabaseStore implements DataStore {
     if (error) throw error
     return reviewFromRow(data as ReviewRow)
   }
+
+  async addReport(input: ReportInput): Promise<void> {
+    const note = checkReport(input)
+    // Insert only: parents can't read reports back, so no .select(). user_id is filled in by the database.
+    const { error } = await this.db.from('reports').insert({
+      station_id: input.stationId,
+      review_id: input.reviewId ?? null,
+      reason: input.reason,
+      note: note ?? null,
+    })
+    if (error) throw error
+  }
 }
 
 export class SupabaseAuth implements AuthService {
   readonly enabled = true
   private db: SupabaseClient
-  constructor(db: SupabaseClient) {
+  /** Fresh bot-check token per sign-in call; undefined when spam protection is off. */
+  private getCaptchaToken?: () => Promise<string | undefined>
+  constructor(db: SupabaseClient, getCaptchaToken?: () => Promise<string | undefined>) {
     this.db = db
+    this.getCaptchaToken = getCaptchaToken
   }
 
   async currentUser(): Promise<AuthUser | null> {
@@ -154,7 +169,10 @@ export class SupabaseAuth implements AuthService {
   }
 
   async startAnonymous(profile: Profile): Promise<AuthUser> {
-    const { data, error } = await this.db.auth.signInAnonymously({ options: { data: profileMetadata(profile) } })
+    const captchaToken = await this.getCaptchaToken?.()
+    const { data, error } = await this.db.auth.signInAnonymously({
+      options: { data: profileMetadata(profile), ...(captchaToken ? { captchaToken } : {}) },
+    })
     if (error) throw error
     const user = userOf(data.user)
     if (!user) throw new Error('No account was created.')
@@ -167,10 +185,11 @@ export class SupabaseAuth implements AuthService {
   }
 
   async sendSignInLink(email: string): Promise<void> {
+    const captchaToken = await this.getCaptchaToken?.()
     const { error } = await this.db.auth.signInWithOtp({
       email: email.trim(),
       // Only for accounts that already have this email; new parents don't need one.
-      options: { shouldCreateUser: false, emailRedirectTo: backHere() },
+      options: { shouldCreateUser: false, emailRedirectTo: backHere(), ...(captchaToken ? { captchaToken } : {}) },
     })
     if (error) throw error
   }

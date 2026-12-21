@@ -70,3 +70,25 @@ export const SOURCE_LABELS: Record<StationSource, string> = {
   osm: 'From OpenStreetMap',
   user: 'Added by a parent',
 }
+
+/** Why a parent is reporting a place or review. */
+export type ReportReason = 'table_gone' | 'wrong_info' | 'duplicate' | 'inappropriate' | 'other'
+
+export const REPORT_LABELS: Record<ReportReason, string> = {
+  table_gone: 'Changing table is gone or broken',
+  wrong_info: 'Wrong info (name, address, restroom)',
+  duplicate: 'Duplicate place',
+  inappropriate: 'Inappropriate',
+  other: 'Something else',
+}
+
+/** Longest note a report can carry (matches the database check). */
+export const REPORT_NOTE_MAX = 1000
+
+export interface ReportInput {
+  stationId: string
+  /** Set when reporting one review rather than the place. */
+  reviewId?: string
+  reason: ReportReason
+  note?: string
+}

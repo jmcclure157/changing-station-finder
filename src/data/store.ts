@@ -1,5 +1,5 @@
 import { isValidRating } from '../lib/ratings'
-import type { Review, Station } from '../types'
+import { REPORT_LABELS, REPORT_NOTE_MAX, type ReportInput, type Review, type Station } from '../types'
 
 /**
  * Everything the UI needs from storage for user-added stations and reviews.
@@ -11,10 +11,21 @@ export interface DataStore {
   addStation(input: Omit<Station, 'id' | 'createdAt' | 'source'>): Promise<Station>
   listReviews(): Promise<Review[]>
   addReview(input: Omit<Review, 'id' | 'createdAt'>): Promise<Review>
+  /** File a report about a place (or one of its reviews). Reports can't be read back by parents. */
+  addReport(input: ReportInput): Promise<void>
+}
+
+/** Checks a report before saving; returns the note trimmed, or undefined when empty. */
+export function checkReport(input: ReportInput): string | undefined {
+  if (!(input.reason in REPORT_LABELS)) throw new Error('Pick a reason')
+  const note = input.note?.trim() || undefined
+  if (note && note.length > REPORT_NOTE_MAX) throw new Error(`Keep the note under ${REPORT_NOTE_MAX} characters`)
+  return note
 }
 
 const STATIONS_KEY = 'csf.stations.v1'
 const REVIEWS_KEY = 'csf.reviews.v1'
+const REPORTS_KEY = 'csf.reports.v1'
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)
@@ -73,5 +84,11 @@ export class LocalStore implements DataStore {
     const review: Review = { ...input, id: newId(), createdAt: new Date().toISOString() }
     this.write(REVIEWS_KEY, [...this.read<Review>(REVIEWS_KEY), review])
     return review
+  }
+
+  async addReport(input: ReportInput): Promise<void> {
+    const note = checkReport(input)
+    const report = { id: newId(), stationId: input.stationId, reviewId: input.reviewId, reason: input.reason, note, createdAt: new Date().toISOString() }
+    this.write(REPORTS_KEY, [...this.read(REPORTS_KEY), report])
   }
 }

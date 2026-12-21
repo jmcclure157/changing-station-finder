@@ -325,6 +325,10 @@ export default function App({ store, loadNearby = fetchOsmStations, lookupZip = 
               await store.addReview({ ...r, stationId: selected.station.id })
               await reload()
             }}
+            onReport={async (r) => {
+              await ensureAccount()
+              await store.addReport({ ...r, stationId: selected.station.id })
+            }}
           />
         ) : (
           <>
