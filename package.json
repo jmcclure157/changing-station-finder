@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "osm:snapshot": "tsx scripts/osm-snapshot.ts",
-    "zips": "tsx scripts/zip-centers.ts"
+    "zips": "tsx scripts/zip-centers.ts",
+    "seeds:geocode": "tsx scripts/geocode-seeds.ts"
   },
   "dependencies": {
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",

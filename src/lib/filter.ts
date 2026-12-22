@@ -1,4 +1,4 @@
-import type { LatLng, PlaceType, RestroomLocation, Review, Station } from '../types'
+import type { CheckTotal, LatLng, PlaceType, RestroomLocation, Review, Station } from '../types'
 import { distanceMiles } from './geo'
 import { isOpenAt } from './hours'
 import { summarize, type RatingSummary } from './ratings'
@@ -56,3 +56,14 @@ export function buildViews(
         : a.station.name.localeCompare(b.station.name),
     )
 }
+
+/** Parents' answers win: more "no" than "yes" means no table; any "yes" majority confirms it. */
+export function applyChecks(stations: Station[], checks: Map<string, CheckTotal>): Station[] {
+  return stations.map((s) => {
+    const c = checks.get(s.id)
+    if (!c || c.yes + c.no === 0) return s
+    if (c.no > c.yes) return { ...s, hasTable: false, confirmedBy: undefined }
+    return { ...s, hasTable: undefined, likely: undefined, confirmedBy: c.yes }
+  })
+}
+

@@ -10,14 +10,16 @@ import { StationList } from './components/StationList'
 import { Welcome } from './components/Welcome'
 import { KNOWN_STATIONS } from './data/known'
 import { fetchOsmHours, mergeStations } from './data/osm'
-import { loadPlaceHours, makeNearbyLoader } from './data/snapshot'
+import { loadPlaceHours, loadSeedCoords, makeNearbyLoader } from './data/snapshot'
+import { SEEDS } from './data/seeds'
 import { searchPlaces as photonSearch, type PlaceResult } from './data/search'
 import { type DataStore } from './data/store'
 import { buildViews, DEFAULT_FILTERS, type Filters } from './lib/filter'
 import { NoAuth, type AuthService, type AuthUser } from './lib/auth'
 import { distanceMiles } from './lib/geo'
 import { EMPTY_PROFILE, loadProfile, lookupZip as defaultLookupZip, saveProfile, type Profile, type ZipLookup } from './lib/profile'
-import type { LatLng, Review, Station } from './types'
+import type { CheckTotal, LatLng, Review, Station } from './types'
+import { applyChecks } from './lib/filter'
 
 // Used until the browser shares the user's location.
 export const FALLBACK_CENTER: LatLng = { lat: 32.8241, lng: -96.7907 } // Knox-Henderson, Dallas
@@ -37,11 +39,24 @@ interface Props {
   lookupHours?: (osmId: string) => Promise<string | null>
   /** Saved opening hours for built-in and parent-added places, by station id. */
   loadHoursFile?: () => Promise<Record<string, string>>
+  /** Coordinates for the "Found online" places, by seed id. */
+  loadSeeds?: () => Promise<Record<string, [number, number]>>
 }
 
 const defaultNearby = makeNearbyLoader(import.meta.env.BASE_URL)
 /** How far from you (or the searched area) a place can be and still be listed. */
 const NEARBY_MILES = 25
+const defaultSeeds = () => loadSeedCoords(import.meta.env.BASE_URL)
+const MY_CHECKS_KEY = 'csf.myChecks.v1'
+
+function loadMyChecks(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(MY_CHECKS_KEY) ?? '{}') as Record<string, boolean>
+  } catch {
+    return {}
+  }
+}
+
 const defaultHoursFile = () => loadPlaceHours(import.meta.env.BASE_URL)
 const defaultHours = (osmId: string) => fetchOsmHours(osmId)
 const defaultSearch: PlaceSearchFn = (q, near, signal) => photonSearch(q, near, fetch, signal)
@@ -53,7 +68,7 @@ function sameAs(s: Station, p: PlaceResult): boolean {
   return distanceMiles(s, p) < 0.03 && word(s.name) === word(p.name)
 }
 
-export default function App({ store, loadNearby = defaultNearby, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch, lookupHours = defaultHours, loadHoursFile = defaultHoursFile }: Props) {
+export default function App({ store, loadNearby = defaultNearby, lookupZip = defaultLookupZip, auth = NoAuth, searchPlaces = defaultSearch, lookupHours = defaultHours, loadHoursFile = defaultHoursFile, loadSeeds = defaultSeeds }: Props) {
   const [user, setUserAccount] = useState<AuthUser | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedProfile] = useState(loadProfile)
@@ -86,7 +101,20 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
   const [locError, setLocError] = useState<string | null>(null)
   const lookupId = useRef(0)
 
+  const [checks, setChecks] = useState<CheckTotal[]>([])
+  const [myChecks, setMyChecks] = useState<Record<string, boolean>>(loadMyChecks)
+  const [seedCoords, setSeedCoords] = useState<Record<string, [number, number]>>({})
+  useEffect(() => {
+    let live = true
+    void loadSeeds().then((c) => live && setSeedCoords(c))
+    return () => {
+      live = false
+    }
+  }, [loadSeeds])
+
   const reload = useCallback(async () => {
+    // Answers are extra: a failure here shouldn't hide places and reviews.
+    store.listChecks().then(setChecks, () => {})
     try {
       const [s, r] = await Promise.all([store.listStations(), store.listReviews()])
       setUserStations(s)
@@ -221,8 +249,12 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
 
   const stations = useMemo(() => {
     const withHours = (list: Station[]) => list.map((s) => (s.hours || !placeHours[s.id] ? s : { ...s, hours: placeHours[s.id] }))
-    return mergeStations(withHours(KNOWN_STATIONS), withHours(userStations), osmStations)
-  }, [userStations, osmStations, placeHours])
+    const found: Station[] = SEEDS.filter((s) => seedCoords[s.id]).map((s) => ({
+      ...s, lat: seedCoords[s.id][0], lng: seedCoords[s.id][1], source: 'web' as const, createdAt: '',
+    }))
+    const merged = mergeStations([...withHours(KNOWN_STATIONS), ...withHours(found)], withHours(userStations), osmStations)
+    return applyChecks(merged, new Map(checks.map((c) => [c.stationId, c])))
+  }, [userStations, osmStations, placeHours, seedCoords, checks])
   // Without the user's location, sort by what's near the map's centre but don't show distances.
   const views = useMemo(() => {
     // Only list places near where you are or where the map was searched, so a parent in
@@ -234,7 +266,13 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
     const sorted = buildViews(shown, reviews, filters, here ?? mapCenter)
     return here ? sorted : sorted.map((v) => ({ ...v, distance: null }))
   }, [stations, reviews, filters, here, mapCenter, lastLookup])
-  const selected = views.find((v) => v.station.id === selectedId) ?? null
+  const selected = useMemo(() => {
+    const shown = views.find((v) => v.station.id === selectedId)
+    if (shown || !selectedId) return shown ?? null
+    // Keep a place open after a parent answers "No" (which hides it from the list).
+    const station = stations.find((s) => s.id === selectedId)
+    return station ? (buildViews([station], reviews, { ...DEFAULT_FILTERS, query: station.name }, here)[0] ?? null) : null
+  }, [views, selectedId, stations, reviews, here])
   const movedAway = lastLookup !== null && distanceMiles(lastLookup, mapCenter) > RESEARCH_DISTANCE_MILES
 
   // With accounts on, adding places and reviews needs an account. Parents never have to sign up:
@@ -389,6 +427,21 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
             onReport={async (r) => {
               await ensureAccount()
               await store.addReport({ ...r, stationId: selected.station.id })
+            }}
+            check={checks.find((c) => c.stationId === selected.station.id)}
+            myAnswer={myChecks[selected.station.id]}
+            onCheck={async (hasTable) => {
+              const id = selected.station.id
+              await ensureAccount()
+              await store.addCheck(id, hasTable)
+              const next = { ...myChecks, [id]: hasTable }
+              setMyChecks(next)
+              try {
+                localStorage.setItem(MY_CHECKS_KEY, JSON.stringify(next))
+              } catch {
+                // Not remembered on this device; the answer is still saved.
+              }
+              setChecks(await store.listChecks())
             }}
           />
         ) : (

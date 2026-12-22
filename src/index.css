@@ -186,3 +186,11 @@ legend { font-weight: 800; padding: 0 6px; }
 .hours-week li.today { font-weight: 800; }
 .small { font-size: .8rem; }
 .tag--likely { background: #fff1d6; border-style: dashed; }
+
+/* "Is there a changing table here?" */
+.confirm { margin: 14px 0; padding: 12px 14px; border: var(--line); border-radius: 18px; background: #fff; }
+.confirm__q { margin: 0 0 8px; font-weight: 800; }
+.confirm__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+.confirm__buttons button { padding: 10px; border: var(--line); border-radius: 999px; background: var(--bg); font: inherit; font-weight: 800; color: var(--ink); cursor: pointer; }
+.confirm__buttons button.on { background: var(--teal); color: #fff; }
+.tag--web { background: #e8f0ff; }

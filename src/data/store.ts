@@ -1,5 +1,5 @@
 import { isValidRating } from '../lib/ratings'
-import { REPORT_LABELS, REPORT_NOTE_MAX, type ReportInput, type Review, type Station } from '../types'
+import { REPORT_LABELS, REPORT_NOTE_MAX, type CheckTotal, type ReportInput, type Review, type Station } from '../types'
 
 /**
  * Everything the UI needs from storage for user-added stations and reviews.
@@ -15,6 +15,10 @@ export interface DataStore {
   sendFeedback(input: FeedbackInput): Promise<void>
   /** File a report about a place (or one of its reviews). Reports can't be read back by parents. */
   addReport(input: ReportInput): Promise<void>
+  /** Totals of "Is there a changing table here?" answers per place. */
+  listChecks(): Promise<CheckTotal[]>
+  /** Record this parent's answer for a place (a later answer replaces an earlier one). */
+  addCheck(stationId: string, hasTable: boolean): Promise<void>
 }
 
 export interface FeedbackInput {
@@ -48,6 +52,7 @@ const STATIONS_KEY = 'csf.stations.v1'
 const REVIEWS_KEY = 'csf.reviews.v1'
 const FEEDBACK_KEY = 'csf.feedback.v1'
 const REPORTS_KEY = 'csf.reports.v1'
+const CHECKS_KEY = 'csf.checks.v1'
 
 function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)
@@ -117,5 +122,17 @@ export class LocalStore implements DataStore {
     const note = checkReport(input)
     const report = { id: newId(), stationId: input.stationId, reviewId: input.reviewId, reason: input.reason, note, createdAt: new Date().toISOString() }
     this.write(REPORTS_KEY, [...this.read(REPORTS_KEY), report])
+  }
+
+  async listChecks(): Promise<CheckTotal[]> {
+    return this.read<{ stationId: string; hasTable: boolean }>(CHECKS_KEY).map((c) => ({
+      stationId: c.stationId, yes: c.hasTable ? 1 : 0, no: c.hasTable ? 0 : 1,
+    }))
+  }
+
+  async addCheck(stationId: string, hasTable: boolean): Promise<void> {
+    // On one device there's one parent, so keep only the latest answer per place.
+    const others = this.read<{ stationId: string; hasTable: boolean }>(CHECKS_KEY).filter((c) => c.stationId !== stationId)
+    this.write(CHECKS_KEY, [...others, { stationId, hasTable }])
   }
 }

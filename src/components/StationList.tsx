@@ -51,7 +51,9 @@ export function StationList({ views, onSelect }: Props) {
                 ) : (
                   <span className="muted">No reviews yet</span>
                 )}
-                {station.likely && rating.count === 0 ? (
+                {station.confirmedBy ? (
+                  <span className="tag tag--known">✓ Confirmed by {station.confirmedBy} parent{station.confirmedBy === 1 ? '' : 's'}</span>
+                ) : station.likely && rating.count === 0 ? (
                   <span className="tag tag--likely">{LIKELY_LABEL}</span>
                 ) : (
                   <span className={`tag tag--${station.source}`}>{SOURCE_LABELS[station.source]}</span>

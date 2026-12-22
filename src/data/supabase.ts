@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AuthService, AuthUser } from '../lib/auth'
 import { cleanZip, type Profile } from '../lib/profile'
 import { isValidRating } from '../lib/ratings'
-import type { Amenities, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
+import type { Amenities, CheckTotal, PlaceType, ReportInput, RestroomLocation, Review, Station } from '../types'
 import { checkReport, cleanFeedback, type DataStore, type FeedbackInput } from './store'
 
 export function makeClient(url: string, key: string): SupabaseClient {
@@ -155,6 +155,18 @@ export class SupabaseStore implements DataStore {
       reason: input.reason,
       note: note ?? null,
     })
+    if (error) throw error
+  }
+
+  async listChecks(): Promise<CheckTotal[]> {
+    const { data, error } = await this.db.from('check_totals').select('station_id, yes, no').limit(20000)
+    if (error) throw error
+    return (data as { station_id: string; yes: number; no: number }[]).map((r) => ({ stationId: r.station_id, yes: r.yes, no: r.no }))
+  }
+
+  async addCheck(stationId: string, hasTable: boolean): Promise<void> {
+    // Insert only; user_id is filled in by the database and the totals count each parent's latest answer.
+    const { error } = await this.db.from('checks').insert({ station_id: stationId, has_table: hasTable })
     if (error) throw error
   }
 }
