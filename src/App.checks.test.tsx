@@ -34,7 +34,7 @@ describe('Is there a changing table here?', () => {
         loadHoursFile={vi.fn().mockResolvedValue({})} loadSeeds={vi.fn().mockResolvedValue({ 'web-northpark-center': [32.8686, -96.7737] })} />,
     )
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'NorthPark' } })
-    const card = (await screen.findAllByRole('button', { name: /NorthPark Center/ }))[0]
+    const card = (await screen.findAllByRole('button', { name: /NorthPark Center/ })).find((b) => b.classList.contains('card'))!
     expect(card).toHaveTextContent('Found online')
     fireEvent.click(card)
     expect(screen.getByRole('link', { name: 'source' })).toHaveAttribute('href', 'https://dfwchild.com/nursing-nooks/')

@@ -30,6 +30,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 async function main() {
   const out: Record<string, [number, number]> = {}
   for (const seed of SEEDS) {
+    if (seed.lat !== undefined && seed.lng !== undefined) continue // already placed by hand
     const city = seed.address.split(',').slice(-2, -1)[0]?.trim() ?? 'Dallas'
     let hit: Hit | undefined
     try {

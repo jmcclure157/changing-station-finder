@@ -249,9 +249,10 @@ export default function App({ store, loadNearby = defaultNearby, lookupZip = def
 
   const stations = useMemo(() => {
     const withHours = (list: Station[]) => list.map((s) => (s.hours || !placeHours[s.id] ? s : { ...s, hours: placeHours[s.id] }))
-    const found: Station[] = SEEDS.filter((s) => seedCoords[s.id]).map((s) => ({
-      ...s, lat: seedCoords[s.id][0], lng: seedCoords[s.id][1], source: 'web' as const, createdAt: '',
-    }))
+    const found: Station[] = SEEDS.flatMap((s) => {
+      const at = s.lat !== undefined && s.lng !== undefined ? [s.lat, s.lng] : seedCoords[s.id]
+      return at ? [{ ...s, lat: at[0], lng: at[1], source: 'web' as const, createdAt: '' }] : []
+    })
     const merged = mergeStations([...withHours(KNOWN_STATIONS), ...withHours(found)], withHours(userStations), osmStations)
     return applyChecks(merged, new Map(checks.map((c) => [c.stationId, c])))
   }, [userStations, osmStations, placeHours, seedCoords, checks])
