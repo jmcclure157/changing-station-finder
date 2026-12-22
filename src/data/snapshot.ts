@@ -124,3 +124,12 @@ export async function loadPlaceHours(baseUrl: string, fetchFn: FetchFn = (...arg
     return {}
   }
 }
+
+/** Coordinates for the "Found online" places, by seed id (osm/seeds.json, made at deploy). */
+export async function loadSeedCoords(baseUrl: string, fetchFn: FetchFn = (...args) => fetch(...args)): Promise<Record<string, [number, number]>> {
+  try {
+    return await getJson<Record<string, [number, number]>>(`${baseUrl}osm/seeds.json`, fetchFn)
+  } catch {
+    return {}
+  }
+}

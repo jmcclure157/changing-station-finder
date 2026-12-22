@@ -28,12 +28,17 @@ export interface Station {
   hours?: string
   /** A chain store that usually has a changing table, not yet confirmed for this location. */
   likely?: boolean
+  /** Parents who answered "yes, there's a table" (latest answer each). */
+  confirmedBy?: number
+  /** For places found online: where we read it, and when that source was written. */
+  sourceUrl?: string
+  sourceDate?: string
   /** known = built-in list, osm = OpenStreetMap, user = added in this browser */
   source: StationSource
   createdAt: string
 }
 
-export type StationSource = 'known' | 'osm' | 'user'
+export type StationSource = 'known' | 'osm' | 'user' | 'web'
 
 export interface Review {
   id: string
@@ -73,6 +78,14 @@ export const SOURCE_LABELS: Record<StationSource, string> = {
   known: 'Verified by a parent',
   osm: 'From OpenStreetMap',
   user: 'Added by a parent',
+  web: 'Found online',
+}
+
+/** One-tap answers to "Is there a changing table here?", each parent's latest answer counted once. */
+export interface CheckTotal {
+  stationId: string
+  yes: number
+  no: number
 }
 
 export const LIKELY_LABEL = 'Likely has one'

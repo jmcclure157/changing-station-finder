@@ -4,7 +4,7 @@ import { formatDistance } from '../lib/geo'
 import { DiaperPicker, Diapers } from './Diapers'
 import { WeekHours } from './OpenStatus'
 import { parseHours } from '../lib/hours'
-import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, LIKELY_NOTE, type ReportReason, type Review } from '../types'
+import { LOCATION_LABELS, PLACE_LABELS, REPORT_LABELS, REPORT_NOTE_MAX, SOURCE_LABELS, LIKELY_NOTE, type CheckTotal, type ReportReason, type Review, type Station } from '../types'
 
 interface Props {
   view: StationView
@@ -12,6 +12,58 @@ interface Props {
   onClose: () => void
   onAddReview: (r: { cleanliness: number; friendliness: number; working: boolean; comment: string }) => Promise<void>
   onReport: (r: Report) => Promise<void>
+  /** Totals of "Is there a changing table here?" answers. */
+  check?: CheckTotal
+  /** What this parent last answered here, if anything. */
+  myAnswer?: boolean
+  onCheck?: (hasTable: boolean) => Promise<void>
+}
+
+/** One tap: "Is there a changing table here?" Yes / No, with what other parents said. */
+function CheckTable({ check, myAnswer, onCheck }: Pick<Props, 'check' | 'myAnswer' | 'onCheck'>) {
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  if (!onCheck) return null
+  const answer = async (hasTable: boolean) => {
+    setSaving(true)
+    setError(null)
+    try {
+      await onCheck(hasTable)
+    } catch {
+      setError('Couldn’t save your answer. Check your connection and try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const yes = check?.yes ?? 0
+  const no = check?.no ?? 0
+  return (
+    <div className="confirm" role="group" aria-label="Is there a changing table here?">
+      <p className="confirm__q">Is there a changing table here?</p>
+      <div className="confirm__buttons">
+        <button type="button" className={myAnswer === true ? 'on' : ''} aria-pressed={myAnswer === true} disabled={saving} onClick={() => void answer(true)}>Yes</button>
+        <button type="button" className={myAnswer === false ? 'on' : ''} aria-pressed={myAnswer === false} disabled={saving} onClick={() => void answer(false)}>No</button>
+      </div>
+      <p className="muted small">
+        {yes + no === 0
+          ? 'No parent has answered yet. Be the first!'
+          : `${yes} parent${yes === 1 ? '' : 's'} said yes · ${no} said no`}
+        {myAnswer !== undefined && ' · Thanks for checking!'}
+      </p>
+      {error && <p className="warn" role="alert">{error}</p>}
+    </div>
+  )
+}
+
+/** "Found online" places link to where we read it. */
+function Source({ station }: { station: Station }) {
+  if (station.source !== 'web' || !station.sourceUrl) return <p className="muted">{SOURCE_LABELS[station.source]}</p>
+  return (
+    <p className="muted">
+      {SOURCE_LABELS.web}{station.sourceDate ? ` (${station.sourceDate})` : ''} ·{' '}
+      <a href={station.sourceUrl} target="_blank" rel="noreferrer">source</a>. Things change, so please confirm below.
+    </p>
+  )
 }
 
 export interface Report {
@@ -108,7 +160,7 @@ function ReportReview({ reviewId, onReport }: { reviewId: string; onReport: Prop
   )
 }
 
-export function StationDetail({ view, reviews, onClose, onAddReview, onReport }: Props) {
+export function StationDetail({ view, reviews, onClose, onAddReview, onReport, check, myAnswer, onCheck }: Props) {
   const { station, rating, distance } = view
   const [cleanliness, setCleanliness] = useState(0)
   const [friendliness, setFriendliness] = useState(0)
@@ -150,7 +202,8 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onReport }:
         </p>
         <p className="none-banner">✗ No changing table here</p>
         {station.notes && <p className="notes">{station.notes}</p>}
-        <p className="muted">{SOURCE_LABELS[station.source]}</p>
+        <Source station={station} />
+        <CheckTable check={check} myAnswer={myAnswer} onCheck={onCheck} />
         <ReportProblem onReport={onReport} />
       </section>
     )
@@ -164,8 +217,9 @@ export function StationDetail({ view, reviews, onClose, onAddReview, onReport }:
         {PLACE_LABELS[station.placeType]} · {station.address}
         {distance !== null && ` · ${formatDistance(distance)} away`}
       </p>
-      <p className="muted">{SOURCE_LABELS[station.source]}</p>
-      {station.likely && rating.count === 0 && <p className="banner">{LIKELY_NOTE}</p>}
+      <Source station={station} />
+      {station.likely && rating.count === 0 && !station.confirmedBy && <p className="banner">{LIKELY_NOTE}</p>}
+      <CheckTable check={check} myAnswer={myAnswer} onCheck={onCheck} />
 
       <div className="summary">
         {rating.average !== null ? (

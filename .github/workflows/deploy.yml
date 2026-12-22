@@ -33,6 +33,10 @@ jobs:
       - if: github.event_name != 'pull_request'
         run: npm run osm:snapshot
         timeout-minutes: 45
+      # Coordinates for the "Found online" places in src/data/seeds.ts.
+      - if: github.event_name != 'pull_request'
+        run: npm run seeds:geocode
+        timeout-minutes: 5
       # US zip code centres (Census, public domain) so the zip box doesn't depend on an outside geocoder.
       - if: github.event_name != 'pull_request'
         continue-on-error: true
